@@ -24,6 +24,31 @@ export type ErrorCause = 'concept_gap' | 'calc_slip' | 'misread' | 'careless' | 
 
 export type SessionStage = 'concept' | 'basic' | 'applied' | 'advanced';
 
+/**
+ * 자료의 출처 구분. 세션 진행 순서를 가르는 축이다 (SPEC 1).
+ *
+ * - `common` — 교과서·문제집·기출. 앱이 기본으로 들고 있거나 사용자가 받아서 올린 것.
+ * - `mine`   — 직접 찍은 필기와 나눠받은 유인물. "오늘 배운 것"이 여기 들어온다.
+ *
+ * ⚠ common 이라고 해서 코드가 웹에서 긁어오지 않는다 (CLAUDE.md 규칙 1).
+ *   사용자가 직접 받아 올린 파일과 앱 내장 자료만이 여기 들어온다.
+ */
+export type SourceScope = 'common' | 'mine';
+
+/**
+ * 세션 진행 단계. 기초는 "공통 → 내 자료" 순서로 두 번 돈다.
+ *
+ *   공통 개념 → 공통 문제 → 내 자료 개념 → 내 자료 문제   … 여기까지가 기초
+ *   → (기초 통과) 응용 → (응용 통과) 심화
+ */
+export type SessionPhase =
+  | 'common_concept'
+  | 'common_basic'
+  | 'mine_concept'
+  | 'mine_basic'
+  | 'applied'
+  | 'advanced';
+
 /** 개념 카드 — 캡처에서 추출된 개념 1개 단위 */
 export interface ConceptCard {
   id: string;
@@ -121,7 +146,9 @@ export interface SessionPlan {
   subject: SubjectKey;
   budgetSec: number;
   stages: Array<{
+    phase: SessionPhase;
     stage: SessionStage;
+    scope: SourceScope | null;
     budgetSec: number;
     itemIds: string[];
     conceptCardIds?: string[];

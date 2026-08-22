@@ -18,6 +18,7 @@ import {
   capturedSubjectsOn,
   completeSession,
   conceptCardPool,
+  countByScope,
   countItems,
   createSession,
   findSession,
@@ -34,6 +35,7 @@ import {
 import { clearSeed, seedIfEmpty } from '../src/data/seed';
 import { ingestCapture, reingestCorrected } from '../src/ingest/pipeline';
 import { buildSession } from '../src/engine/sessionBuilder';
+import { computeProgress } from '../src/engine/progression';
 import { ymd } from '../src/engine/spacedRepetition';
 import '../src/ocr/manual';
 
@@ -96,6 +98,50 @@ async function main() {
     const { total, byFormat } = await countItems('science');
     assert.ok(total >= 20, '문항 ' + total + '개');
     assert.ok(byFormat.blank > 0, '괄호넣기가 없다');
+  });
+
+  await test('기초·응용·심화가 모두 채워져 있다', async () => {
+    const c = await countByScope('science');
+    assert.ok(c.basic > 0, '기초 ' + c.basic);
+    assert.ok(c.applied >= 15, '응용 ' + c.applied + ' — 심화 해금 기준을 못 채운다');
+    assert.ok(c.advanced > 0, '심화 ' + c.advanced);
+  });
+
+  await test('작성한 4지선다의 참 진술에 전부 근거가 붙어 있다 (규칙 4)', async () => {
+    const db = await getDb();
+    const rows = await db.getAllAsync<{ id: string; choices: string; answer: string; format: string }>(
+      "SELECT id, choices, answer, format FROM item WHERE subject='science' AND choices IS NOT NULL",
+    );
+    assert.ok(rows.length >= 5, '4지선다 ' + rows.length + '개');
+
+    const capture: { ocr_text: string } | null = await db.getFirstAsync<{ ocr_text: string }>(
+      "SELECT ocr_text FROM capture WHERE id = 'cap_seed_science'",
+    );
+    assert.ok(capture?.ocr_text);
+
+    for (const r of rows) {
+      const choices = JSON.parse(r.choices) as Array<{
+        id: string;
+        text: string;
+        sourceSpan?: { start: number; end: number };
+        distractorRule?: string;
+      }>;
+      assert.equal(choices.length, 4, r.id + ' 선택지 ' + choices.length + '개');
+      assert.ok(choices.some((c) => c.id === r.answer), r.id + ' 정답 id 가 선택지에 없다');
+
+      for (const c of choices) {
+        const isAnswer = c.id === r.answer;
+        const trueStatement = r.format === 'mc_incorrect' ? !isAnswer : isAnswer;
+        if (!trueStatement) {
+          assert.ok(c.distractorRule, r.id + ' 오답에 규칙 표시가 없다: ' + c.text);
+          continue;
+        }
+        assert.ok(c.sourceSpan, r.id + ' 참 진술에 근거가 없다: ' + c.text);
+        // 근거가 실제 원문 위치를 가리키는지 — 빈 span 을 붙여놓고 통과시키지 않는다
+        const cited: string = capture.ocr_text.slice(c.sourceSpan.start, c.sourceSpan.end);
+        assert.ok(cited.length > 10, r.id + ' 근거 구간이 비었다');
+      }
+    }
   });
 
   await test('unit path 가 JSON 왕복을 견딘다', async () => {
@@ -227,7 +273,7 @@ async function main() {
   let sessionId = '';
   let firstItemId = '';
 
-  await test('실제 문제은행으로 세션이 조립된다', async () => {
+  await test('세션이 공통 → 내 자료 순서로 조립된다', async () => {
     const items = await itemPool('science');
     const cards = await conceptCardPool('science');
     assert.ok(items.length > 0 && cards.length > 0);
@@ -238,8 +284,25 @@ async function main() {
       items,
       conceptCards: cards,
       masteryByStandard: await masteryMap(),
+      progress: computeProgress([]), // 처음 — 기초만 열려 있다
     });
-    const basic = built.stages.find((s) => s.stage === 'basic');
+
+    const phases = built.stages.map((s) => s.phase);
+    assert.ok(phases.includes('common_concept'), '공통 개념 단계가 없다: ' + phases.join(','));
+    assert.ok(phases.includes('common_basic'), '공통 문제 단계가 없다: ' + phases.join(','));
+
+    // 순서: 개념이 문제보다, 공통이 내 자료보다 먼저
+    const idx = (p: string) => phases.indexOf(p as never);
+    assert.ok(idx('common_concept') < idx('common_basic'), '개념이 문제보다 뒤에 있다');
+    if (phases.includes('mine_concept')) {
+      assert.ok(idx('common_basic') < idx('mine_concept'), '내 자료가 공통보다 앞에 있다');
+    }
+
+    // 기초를 통과하지 않았으므로 응용·심화는 들어오지 않는다
+    assert.ok(!phases.includes('applied'), '잠긴 응용이 들어왔다');
+    assert.ok(built.locked.includes('applied'));
+
+    const basic = built.stages.find((s) => s.phase === 'common_basic');
     assert.ok(basic && basic.itemIds.length > 0, '기초 단계가 비었다');
     assert.ok(basic.estimatedSec <= basic.budgetSec);
     firstItemId = basic.itemIds[0];
@@ -257,8 +320,55 @@ async function main() {
   await test('세션 계획이 JSON 왕복을 견딘다', async () => {
     const row = await findSession(ymd(new Date()), 'science');
     assert.ok(row);
-    const plan = JSON.parse(row.plan) as { stages: Array<{ stage: string; itemIds: string[] }> };
-    assert.ok(plan.stages.some((s) => s.stage === 'basic'));
+    const plan = JSON.parse(row.plan) as { stages: Array<{ phase: string; scope: string | null }> };
+    assert.ok(plan.stages.some((s) => s.phase === 'common_basic'));
+    assert.ok(plan.stages.every((s) => s.phase), 'phase 가 저장되지 않았다');
+  });
+
+  await test('내 자료를 찍으면 "내 자료" 단계가 생긴다', async () => {
+    await ingestCapture({
+      localUri: 'file:///fake/handout-today.jpg',
+      subject: 'science',
+      sourceType: 'handout',
+      provider: 'manual',
+      manualText:
+        '지진이 발생한 지점을 진원이라고 한다.\n지진의 세기를 나타내는 값을 규모라고 하며, 규모는 관측 장소와 관계없이 일정하다.',
+    });
+
+    const built = buildSession({
+      date: new Date(),
+      subject: 'science',
+      items: await itemPool('science'),
+      conceptCards: await conceptCardPool('science'),
+      progress: computeProgress([]),
+    });
+    const phases = built.stages.map((s) => s.phase);
+    assert.ok(phases.includes('mine_concept'), '내 자료 개념 단계가 없다: ' + phases.join(','));
+    assert.ok(phases.includes('mine_basic'), '내 자료 문제 단계가 없다: ' + phases.join(','));
+    assert.ok(
+      phases.indexOf('common_basic') < phases.indexOf('mine_concept'),
+      '공통보다 내 자료가 먼저 나왔다',
+    );
+  });
+
+  await test('기초를 통과하면 응용이 열리고 세션에 들어온다', async () => {
+    const built = buildSession({
+      date: new Date(),
+      subject: 'science',
+      items: await itemPool('science'),
+      conceptCards: await conceptCardPool('science'),
+      progress: computeProgress(
+        Array.from({ length: 25 }, (_, i) => ({
+          difficulty: 'basic' as const,
+          correct: i < 22,
+          answeredAt: '2026-08-2' + (i % 9) + 'T09:00:00',
+        })),
+      ),
+    });
+    const phases = built.stages.map((s) => s.phase);
+    assert.ok(phases.includes('applied'), '응용이 안 열렸다: ' + phases.join(','));
+    assert.ok(!built.locked.includes('applied'));
+    assert.ok(built.locked.includes('advanced'), '심화가 잠기지 않았다');
   });
 
   await test('getItems 가 계획 순서를 그대로 지킨다', async () => {

@@ -5,8 +5,9 @@
  * 오늘 분량이 끝나면 끝난 화면으로 간다. 무한 목록을 만들지 않는다.
  */
 import { create } from 'zustand';
-import type { ConceptCard, ErrorCause, Item, SessionStage, SubjectKey } from '../types';
-import { buildSession, ladderDecision, updateSpeedFactor, type BuiltSession } from '../engine/sessionBuilder';
+import type { ConceptCard, ErrorCause, Item, SessionPhase, SessionStage, SubjectKey } from '../types';
+import { buildSession, ladderDecision, PHASE_SPEC, updateSpeedFactor, type BuiltSession } from '../engine/sessionBuilder';
+import { computeProgress } from '../engine/progression';
 import { classifyError } from '../engine/errorCause';
 import { gradeBlank } from '../engine/blanks';
 import { scoreStandard } from '../engine/mastery';
@@ -20,13 +21,16 @@ import {
   getItems,
   itemPool,
   masteryMap,
+  progressAttempts,
   recentAttemptsOnStandard,
   recordAttempt,
   upsertMastery,
 } from '../db/repo';
 
 export interface StageRun {
+  phase: SessionPhase;
   stage: SessionStage;
+  label: string;
   items: Item[];
   cards: Array<Pick<ConceptCard, 'id' | 'text'>>;
   budgetSec: number;
@@ -64,6 +68,8 @@ interface SessionState {
   causeCounts: Record<ErrorCause, number>;
   /** 이번 세션에서 맞힌 문항. 기초 보충 세트를 만들 때 제외한다 */
   correctItemIds: string[];
+  /** 이번 세션에서 답한 문항 (맞든 틀리든). 기초 관문 판정에 쓴다 */
+  answeredItemIds: string[];
 
   start: (subject: SubjectKey, opts?: { clinicOnly?: boolean; daysToExam?: number | null }) => Promise<void>;
   submitBlank: (input: string) => Promise<void>;
@@ -93,6 +99,7 @@ const EMPTY = {
   deferredItemIds: [] as string[],
   causeCounts: {} as Record<ErrorCause, number>,
   correctItemIds: [] as string[],
+  answeredItemIds: [] as string[],
 };
 
 export const useSession = create<SessionState>((set, get) => ({
@@ -102,18 +109,28 @@ export const useSession = create<SessionState>((set, get) => ({
     set({ ...EMPTY, loading: true, subject });
 
     const now = new Date();
-    const [items, cards, mastery] = await Promise.all([itemPool(subject), conceptCardPool(subject), masteryMap()]);
-    const speedFactor = 1;
+    const [items, cards, mastery, attempts] = await Promise.all([
+      itemPool(subject),
+      conceptCardPool(subject),
+      masteryMap(),
+      progressAttempts(subject),
+    ]);
+
+    const progress = computeProgress(
+      attempts.map((a) => ({ difficulty: a.difficulty, correct: a.correct === 1, answeredAt: a.answered_at })),
+    );
 
     const built = buildSession({
       date: now,
       subject,
       items,
       conceptCards: cards,
-      speedFactor,
+      speedFactor: 1,
       daysToExam: opts?.daysToExam ?? null,
       masteryByStandard: mastery,
       clinicOnly: opts?.clinicOnly,
+      // 시험대비 모드에서는 잠금을 풀고 범위 전체를 돈다 (SPEC 7)
+      progress: (opts?.daysToExam ?? 99) <= 21 ? undefined : progress,
     });
 
     const stages: StageRun[] = [];
@@ -123,7 +140,14 @@ export const useSession = create<SessionState>((set, get) => ({
         ? (await getConceptCards(s.conceptCardIds)).map((c) => ({ id: c.id, text: c.text }))
         : [];
       if (!stageItems.length && !stageCards.length) continue; // 빈 단계는 보여주지 않는다
-      stages.push({ stage: s.stage, items: stageItems, cards: stageCards, budgetSec: s.budgetSec });
+      stages.push({
+        phase: s.phase,
+        stage: s.stage,
+        label: s.label,
+        items: stageItems,
+        cards: stageCards,
+        budgetSec: s.budgetSec,
+      });
     }
 
     if (!stages.length) {
@@ -185,13 +209,24 @@ export const useSession = create<SessionState>((set, get) => ({
 
     // 단계 끝 — 사다리 판정 (SPEC 1)
     const nextStage = s.stages[s.stageIndex + 1];
+
+    // 기초 누적 성적. 공통·내 자료를 합쳐서 본다 — 기초 안에서는 중간에 막지 않는다.
+    const basicRun = s.stages
+      .slice(0, s.stageIndex + 1)
+      .filter((x) => PHASE_SPEC[x.phase].difficulty === 'basic' && x.items.length);
+    const basicIds = new Set(basicRun.flatMap((x) => x.items.map((i) => i.id)));
+    const basicAnswered = [...basicIds].filter((id) => s.answeredItemIds.includes(id)).length;
+    const basicCorrect = [...basicIds].filter((id) => s.correctItemIds.includes(id)).length;
+
     const decision = ladderDecision({
-      stage: stage.stage,
+      phase: stage.phase,
+      nextPhase: nextStage?.phase ?? null,
+      basicCorrect,
+      basicAnswered,
       correct: s.stageScore.correct,
       answered: s.stageScore.answered,
       remainingSec: s.remainingSec,
       nextItemSec: nextStage?.items[0]?.targetTimeSec ?? 0,
-      hasAdvancedItems: !!s.stages.find((x) => x.stage === 'advanced')?.items.length,
     });
 
     if (decision.kind === 'finish' || !nextStage) {
@@ -213,7 +248,7 @@ export const useSession = create<SessionState>((set, get) => ({
       set({
         stages: [
           ...s.stages.slice(0, s.stageIndex + 1),
-          { stage: 'basic', items: wrongAgain, cards: [], budgetSec: 180 },
+          { phase: 'mine_basic' as const, stage: 'basic' as const, label: '다시 보기', items: wrongAgain, cards: [], budgetSec: 180 },
           ...s.stages.slice(s.stageIndex + 1),
         ],
         stageIndex: s.stageIndex + 1,
@@ -336,6 +371,7 @@ async function grade(
 
   set({
     correctItemIds: correct ? [...s.correctItemIds, item.id] : s.correctItemIds,
+    answeredItemIds: [...s.answeredItemIds, item.id],
     feedback: { correct, explanation: explanation.trim(), cause, causeConfidence, correctAnswerText: answerText(item) },
     stageScore: { correct: s.stageScore.correct + (correct ? 1 : 0), answered: s.stageScore.answered + 1 },
     totals: {

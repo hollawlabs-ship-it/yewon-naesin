@@ -12,6 +12,7 @@ import { findBlankCandidates, gradeBlank, maskSentence } from '../src/engine/bla
 import { buildMcCorrect, buildMcIncorrect, generateDistractors, mathDistractors, type TrueStatement } from '../src/engine/distractors';
 import { buildSession, ladderDecision, planDay, updateSpeedFactor, type PoolItem } from '../src/engine/sessionBuilder';
 import { isDueForExam, nextReview, nowIso, ymd, REVIEW_INTERVALS } from '../src/engine/spacedRepetition';
+import { computeProgress } from '../src/engine/progression';
 import { classifyError } from '../src/engine/errorCause';
 import { scoreStandard } from '../src/engine/mastery';
 import { computeForecast, forecastCaveat, riskScore } from '../src/engine/forecast';
@@ -288,6 +289,7 @@ function poolItem(over: Partial<PoolItem> & { id: string }): PoolItem {
     reviewStage: 0,
     nextDue: null,
     createdAt: now.toISOString(),
+    scope: 'common',
     verified: true,
     ...over,
   };
@@ -358,21 +360,113 @@ test('시험지 분석 비율이 유형 선택을 실제로 움직인다 (SPEC 1
   assert.ok(withTarget.notes.some((n) => n.includes('시험지 분석')));
 });
 
-test('사다리: 기초 70% 미만이면 응용으로 넘어가지 않는다', () => {
-  const d = ladderDecision({ stage: 'basic', correct: 3, answered: 6, remainingSec: 600, nextItemSec: 40, hasAdvancedItems: true });
+const ladder = (over: Partial<Parameters<typeof ladderDecision>[0]>) =>
+  ladderDecision({
+    phase: 'common_basic',
+    nextPhase: 'mine_concept',
+    basicCorrect: 6,
+    basicAnswered: 6,
+    correct: 6,
+    answered: 6,
+    remainingSec: 600,
+    nextItemSec: 40,
+    ...over,
+  });
+
+test('기초 안에서는 중간에 막지 않는다 (공통 → 내 자료)', () => {
+  // 공통 문제를 반쯤 틀렸어도 오늘 찍은 유인물은 봐야 한다
+  const d = ladder({ nextPhase: 'mine_concept', basicCorrect: 3, basicAnswered: 6 });
+  assert.equal(d.kind, 'advance');
+});
+
+test('기초 70% 미만이면 응용 관문에서 막힌다', () => {
+  const d = ladder({ phase: 'mine_basic', nextPhase: 'applied', basicCorrect: 3, basicAnswered: 6 });
   assert.equal(d.kind, 'remedial');
 });
 
-test('사다리: 응용 85% 이상이면 심화를 한 문항 더 준다', () => {
-  const d = ladderDecision({ stage: 'applied', correct: 6, answered: 6, remainingSec: 600, nextItemSec: 40, hasAdvancedItems: true });
+test('기초 70% 이상이면 응용으로 넘어간다', () => {
+  const d = ladder({ phase: 'mine_basic', nextPhase: 'applied', basicCorrect: 5, basicAnswered: 6 });
+  assert.equal(d.kind, 'advance');
+});
+
+test('응용 85% 이상이면 심화를 한 문항 더 준다', () => {
+  const d = ladder({ phase: 'applied', nextPhase: 'advanced', correct: 6, answered: 6 });
   assert.equal(d.kind, 'advance');
   assert.equal(d.kind === 'advance' ? d.extraItems : -1, 1);
 });
 
-test('사다리: 심화는 강제되지 않는다 — 시간이 모자라면 내일로', () => {
-  const d = ladderDecision({ stage: 'applied', correct: 6, answered: 6, remainingSec: 10, nextItemSec: 90, hasAdvancedItems: true });
+test('심화는 강제되지 않는다 — 시간이 모자라면 내일로', () => {
+  const d = ladder({ phase: 'applied', nextPhase: 'advanced', remainingSec: 10, nextItemSec: 90 });
   assert.equal(d.kind, 'finish');
   assert.ok(d.kind === 'finish' && d.message.includes('내일'));
+});
+
+/* ═════════════ 단계 진행 (SPEC 1.5) ═════════════ */
+
+section('engine/progression');
+
+const att = (difficulty: 'basic' | 'applied' | 'advanced', n: number, correctN: number) =>
+  Array.from({ length: n }, (_, i) => ({
+    difficulty,
+    correct: i < correctN,
+    answeredAt: '2026-08-' + String(10 + Math.floor(i / 10)).padStart(2, '0') + 'T09:00:00',
+  }));
+
+test('처음에는 기초만 열려 있다', () => {
+  const p = computeProgress([]);
+  assert.equal(p.level, 'basic');
+  assert.equal(p.appliedUnlocked, false);
+  assert.equal(p.advancedUnlocked, false);
+});
+
+test('많이 풀어도 정답률이 낮으면 응용이 안 열린다', () => {
+  const p = computeProgress(att('basic', 30, 15)); // 50%
+  assert.equal(p.appliedUnlocked, false);
+  assert.ok(p.nextStepLabel.includes('정답률'), p.nextStepLabel);
+});
+
+test('정답률이 높아도 표본이 적으면 응용이 안 열린다', () => {
+  const p = computeProgress(att('basic', 5, 5)); // 100% but only 5
+  assert.equal(p.appliedUnlocked, false);
+  assert.ok(p.nextStepLabel.includes('15문항'), p.nextStepLabel);
+});
+
+test('표본과 정답률을 둘 다 채우면 응용이 열린다', () => {
+  const p = computeProgress(att('basic', 25, 22)); // 88%
+  assert.equal(p.appliedUnlocked, true);
+  assert.equal(p.advancedUnlocked, false);
+  assert.equal(p.level, 'applied');
+});
+
+test('응용까지 통과해야 심화가 열린다', () => {
+  const p = computeProgress([...att('basic', 25, 22), ...att('applied', 20, 18)]);
+  assert.equal(p.advancedUnlocked, true);
+  assert.equal(p.level, 'advanced');
+});
+
+test('잠긴 단계는 세션에 아예 들어가지 않는다', () => {
+  const items = [
+    ...Array.from({ length: 10 }, (_, i) => poolItem({ id: 'b' + i, difficulty: 'basic', standardCode: 'S' + i })),
+    ...Array.from({ length: 10 }, (_, i) => poolItem({ id: 'a' + i, difficulty: 'applied', standardCode: 'T' + i })),
+  ];
+  const locked = buildSession({
+    date: now,
+    subject: 'science',
+    items,
+    conceptCards: [],
+    progress: computeProgress([]),
+  });
+  assert.ok(locked.locked.includes('applied'));
+  assert.ok(!locked.stages.some((s) => s.stage === 'applied'), '잠긴 응용이 세션에 들어갔다');
+
+  const open = buildSession({
+    date: now,
+    subject: 'science',
+    items,
+    conceptCards: [],
+    progress: computeProgress(att('basic', 25, 22)),
+  });
+  assert.ok(open.stages.some((s) => s.stage === 'applied'), '열린 응용이 세션에 없다');
 });
 
 test('속도 계수는 표본이 적으면 안 움직인다', () => {

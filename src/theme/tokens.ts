@@ -134,3 +134,25 @@ export const STAGE_LABEL = {
   applied: '응용',
   advanced: '심화',
 } as const;
+
+/** 세션 진행 단계 (SPEC 1). 기초는 공통 → 내 자료 순서로 두 번 돈다 */
+export const PHASE_LABEL = {
+  common_concept: '공통 개념',
+  common_basic: '공통 문제',
+  mine_concept: '내 자료 개념',
+  mine_basic: '내 자료 문제',
+  applied: '응용',
+  advanced: '심화',
+} as const;
+
+export const LEVEL_LABEL = {
+  basic: '기초',
+  applied: '응용',
+  advanced: '심화',
+} as const;
+
+export const LEVEL_COLOR = {
+  basic: color.accent,
+  applied: color.warn,
+  advanced: color.wrong,
+} as const;

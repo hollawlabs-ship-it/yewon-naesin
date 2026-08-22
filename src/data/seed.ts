@@ -9,12 +9,13 @@
  * ⚠ standard_code 는 자리표시자다. NCIC에서 실제 코드를 받아 교체할 것.
  *    교체 전까지 숙달도·출제확률은 단원 단위로만 의미가 있다.
  */
-import type { SubjectKey } from '../types';
+import type { Choice, SubjectKey } from '../types';
 import { one, run, tx, uid } from '../db/client';
 import { findBlankCandidates, maskSentence } from '../engine/blanks';
 import { insertItems, type NewItem } from '../db/repo';
 import { extractTerms } from '../ingest/text';
 import { nowIso } from '../engine/spacedRepetition';
+import { SCIENCE_APPLIED_ADVANCED } from './commonBank.science';
 
 interface SeedUnit {
   path: string[];
@@ -130,6 +131,8 @@ const unitId = (u: SeedUnit) => 'unit_science_' + u.order;
 async function seedConceptsAndItems() {
   // 시드 문장도 캡처 1건으로 묶는다. 나중에 "시드 지우기"가 한 줄로 끝난다.
   const captureId = 'cap_seed_science';
+  // 선택지 sourceSpan 은 이 문자열 안의 위치를 가리킨다
+  const allConceptText = SCIENCE_UNITS.flatMap((u) => u.concepts).join('\n');
   await run(
     `INSERT INTO capture(id, subject, source_type, local_uri, captured_at, ocr_text, ocr_confidence, emphasis_regions, status)
      VALUES (?,?,?,?,?,?,?,?,?)`,
@@ -142,7 +145,7 @@ async function seedConceptsAndItems() {
       // 아이는 아무것도 안 찍었는데 찍은 것처럼 보이면 그 숫자를 믿지 않게 된다.
       // 시드는 교과서 기반 자료지 오늘의 캡처가 아니므로 과거 날짜로 넣는다.
       nowIso(new Date(Date.now() - 30 * 86400000)),
-      SCIENCE_UNITS.flatMap((u) => u.concepts).join('\n'),
+      allConceptText,
       1,
       '[]',
       'ingested',
@@ -190,7 +193,72 @@ async function seedConceptsAndItems() {
     }
   }
 
+  // 직접 작성한 응용·심화 문항. 이게 있어야 기초를 통과했을 때 열릴 것이 있다.
+  items.push(...buildAuthored(captureId, allConceptText));
+
   await insertItems(items);
+}
+
+/**
+ * 작성해 둔 응용·심화 문항을 문제은행 형태로 바꾼다.
+ *
+ * 4지선다의 참 진술은 반드시 개념 문장에서 실제 위치를 찾아 sourceSpan 을 붙인다.
+ * 못 찾으면 그 문항은 통째로 버린다 — 근거 없는 선택지를 만들지 않는다 (규칙 4).
+ */
+function buildAuthored(captureId: string, conceptText: string): NewItem[] {
+  const out: NewItem[] = [];
+
+  for (const a of SCIENCE_APPLIED_ADVANCED) {
+    const unit = SCIENCE_UNITS.find((u) => u.order === a.unitOrder);
+    if (!unit) continue;
+
+    let choices: Choice[] | null = null;
+    let answer = a.answer ?? '';
+
+    if (a.choices) {
+      const built: Choice[] = [];
+      let dropped = false;
+
+      a.choices.forEach((c, i) => {
+        const isAnswer = i === a.answerIndex;
+        const choice: Choice = { id: 'c' + i, text: c.text };
+
+        if (c.fromConcept) {
+          const at = conceptText.indexOf(c.fromConcept);
+          if (at < 0) {
+            dropped = true; // 개념 문장이 바뀌었다. 근거가 끊긴 선택지는 쓰지 않는다
+            return;
+          }
+          choice.sourceSpan = { captureId, start: at, end: at + c.fromConcept.length };
+        } else if (c.rule) {
+          choice.distractorRule = c.rule;
+        }
+        built.push(choice);
+        if (isAnswer) answer = choice.id;
+      });
+
+      if (dropped || built.length !== a.choices.length) continue;
+      choices = built;
+    }
+
+    out.push({
+      subject: 'science',
+      unitId: unitId(unit),
+      standardCode: unit.standardCode,
+      difficulty: a.difficulty,
+      targetTimeSec: a.targetTimeSec,
+      format: a.format,
+      stem: a.stem,
+      choices,
+      answer,
+      solutionSteps: a.solutionSteps,
+      sourceType: 'workbook', // 공통 자료로 분류된다
+      sourceCaptureId: captureId,
+      skillTags: a.skillTags,
+    });
+  }
+
+  return out;
 }
 
 /** 설정 화면의 "예시 데이터 지우기" */

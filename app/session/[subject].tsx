@@ -14,7 +14,7 @@ import {
   motion,
   radius,
   space,
-  STAGE_LABEL,
+
   SUBJECT_COLOR,
   SUBJECT_LABEL,
 } from '../../src/theme/tokens';
@@ -95,7 +95,7 @@ export default function SessionScreen() {
   if (card) {
     return (
       <View style={{ flex: 1, backgroundColor: color.bg, padding: space.lg }}>
-        <StageHeader stage={stage.stage} subject={subject} index={s.itemIndex} total={stage.cards.length} />
+        <StageHeader label={stage.label} subject={subject} index={s.itemIndex} total={stage.cards.length} />
         <Spacer h={space.xl} />
         <Card style={{ flex: 1, justifyContent: 'center' }}>
           <T size="stem" center>
@@ -137,7 +137,7 @@ export default function SessionScreen() {
       contentContainerStyle={{ padding: space.lg, paddingBottom: space.section }}
       keyboardShouldPersistTaps="handled"
     >
-      <StageHeader stage={stage.stage} subject={subject} index={s.itemIndex} total={stage.items.length} remaining={remaining} />
+      <StageHeader label={stage.label} subject={subject} index={s.itemIndex} total={stage.items.length} remaining={remaining} />
 
       {s.ladderNote ? (
         <>
@@ -205,13 +205,13 @@ export default function SessionScreen() {
 /* ─────────────────── 부품 ─────────────────── */
 
 function StageHeader({
-  stage,
+  label,
   subject,
   index,
   total,
   remaining,
 }: {
-  stage: string;
+  label: string;
   subject: SubjectKey;
   index: number;
   total: number;
@@ -220,9 +220,7 @@ function StageHeader({
   return (
     <View>
       <Row justify="space-between">
-        <Eyebrow tint={SUBJECT_COLOR[subject]}>
-          {STAGE_LABEL[stage as keyof typeof STAGE_LABEL] ?? stage}
-        </Eyebrow>
+        <Eyebrow tint={SUBJECT_COLOR[subject]}>{label}</Eyebrow>
         <T size="micro" tone="faint">
           {remaining !== undefined ? '남은 문항 ' + remaining + '개' : index + 1 + ' / ' + total}
         </T>

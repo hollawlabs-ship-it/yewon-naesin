@@ -15,6 +15,7 @@ import type {
 import type { PoolConceptCard, PoolItem } from '../engine/sessionBuilder';
 import { all, json, one, run, tx, uid } from './client';
 import { nextReview, nowIso, ymd } from '../engine/spacedRepetition';
+import { scopeOfSource } from '../engine/sessionBuilder';
 
 /* ═══════════════ 캡처 ═══════════════ */
 
@@ -118,6 +119,8 @@ interface CardRow {
   standard_code?: string | null;
   /** capture 조인으로만 채워진다 */
   created_at?: string | null;
+  /** capture 조인으로만 채워진다. 공통/내 자료를 가르는 값 */
+  source_type?: Capture['sourceType'] | null;
 }
 
 export interface NewConceptCard {
@@ -142,7 +145,7 @@ export async function insertConceptCard(c: NewConceptCard): Promise<string> {
 
 export async function listConceptCards(subject: SubjectKey, limit = 200) {
   const rows = await all<CardRow>(
-    `SELECT cc.*, u.standard_code, c.captured_at AS created_at
+    `SELECT cc.*, u.standard_code, c.captured_at AS created_at, c.source_type AS source_type
        FROM concept_card cc
        LEFT JOIN unit u ON u.id = cc.unit_id
        LEFT JOIN capture c ON c.id = cc.capture_id
@@ -162,6 +165,7 @@ export async function conceptCardPool(subject: SubjectKey): Promise<PoolConceptC
     standardCode: r.standard_code ?? null,
     emphasisScore: r.emphasis_score,
     createdAt: r.created_at ?? new Date(0).toISOString(),
+    scope: scopeOfSource(r.source_type ?? 'textbook'),
   }));
 }
 
@@ -302,6 +306,7 @@ export async function itemPool(subject: SubjectKey): Promise<PoolItem[]> {
     reviewStage: r.review_stage,
     nextDue: r.next_due,
     createdAt: r.created_at,
+    scope: scopeOfSource(r.source_type),
     verified: r.verified === 1,
   }));
 }
@@ -313,6 +318,31 @@ export async function getItems(ids: string[]): Promise<Item[]> {
   const byId = new Map(rows.map((r) => [r.id, toItem(r)]));
   return ids.map((id) => byId.get(id)).filter((i): i is Item => !!i); // 계획 순서를 지킨다
 }
+
+/** 단계 진행 판정용 응답 — 난이도와 정오답만 (SPEC 1.5) */
+export const progressAttempts = (subject: SubjectKey, limit = 200) =>
+  all<{ difficulty: Item['difficulty']; correct: number; answered_at: string }>(
+    `SELECT i.difficulty, a.correct, a.answered_at
+       FROM attempt a JOIN item i ON i.id = a.item_id
+      WHERE i.subject = ?
+      ORDER BY a.answered_at DESC
+      LIMIT ?`,
+    [subject, limit],
+  );
+
+/** 공통/내 자료별 보유량. 홈에서 "유인물을 찍어야 열린다"를 말해주는 데 쓴다 */
+export const countByScope = async (subject: SubjectKey) => {
+  const rows = await all<{ source_type: string; difficulty: string; n: number }>(
+    'SELECT source_type, difficulty, COUNT(*) AS n FROM item WHERE subject = ? GROUP BY source_type, difficulty',
+    [subject],
+  );
+  const out = { common: 0, mine: 0, basic: 0, applied: 0, advanced: 0 };
+  for (const r of rows) {
+    out[scopeOfSource(r.source_type)] += r.n;
+    if (r.difficulty in out) out[r.difficulty as 'basic' | 'applied' | 'advanced'] += r.n;
+  }
+  return out;
+};
 
 /** 오답 클리닉 대상 수 — 틀린 이력이 있고 아직 1단계로 되돌아가 있는 문항 */
 export const countClinicItems = async (subject: SubjectKey): Promise<number> => {

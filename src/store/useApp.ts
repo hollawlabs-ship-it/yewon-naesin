@@ -5,7 +5,17 @@
 import { create } from 'zustand';
 import type { SubjectKey } from '../types';
 import { getDb, getSetting, getSettingJson, setSetting, setSettingJson } from '../db/client';
-import { capturedSubjectsOn, captureCountOn, listReviewQueue, nextExam } from '../db/repo';
+import {
+  captureCountOn,
+  capturedSubjectsOn,
+  countByScope,
+  countClinicItems,
+  findSession,
+  listReviewQueue,
+  nextExam,
+  progressAttempts,
+} from '../db/repo';
+import { computeProgress, progressRatio, type SubjectProgress } from '../engine/progression';
 import { planDay, type DayPlan } from '../engine/sessionBuilder';
 import { diffDays, ymd } from '../engine/spacedRepetition';
 import type { ProviderId } from '../ocr';
@@ -24,6 +34,21 @@ export interface AppSettings {
   generateChoices: boolean;
 }
 
+/** 홈의 과목 카드 한 장에 필요한 것 전부 */
+export interface SubjectCardData {
+  subject: SubjectKey;
+  progress: SubjectProgress;
+  ratio: number;
+  /** 공통 / 내 자료 문항 수 */
+  common: number;
+  mine: number;
+  total: number;
+  clinicCount: number;
+  /** 오늘 로테이션에 든 과목인가 (SPEC 2) */
+  today: boolean;
+  doneToday: boolean;
+}
+
 interface AppState {
   ready: boolean;
   error: string | null;
@@ -33,6 +58,7 @@ interface AppState {
   examLabel: string | null;
   reviewCount: number;
   capturesToday: number;
+  subjects: SubjectCardData[];
 
   bootstrap: () => Promise<void>;
   refresh: () => Promise<void>;
@@ -57,6 +83,7 @@ export const useApp = create<AppState>((set, get) => ({
   examLabel: null,
   reviewCount: 0,
   capturesToday: 0,
+  subjects: [],
 
   bootstrap: async () => {
     try {
@@ -92,9 +119,32 @@ export const useApp = create<AppState>((set, get) => ({
       enabledSubjects: settings.enabledSubjects,
     });
 
+    // 첫 화면은 과목이 주인공이다. 오늘 로테이션은 강조일 뿐, 다른 과목도 언제든 들어간다.
+    const subjects: SubjectCardData[] = [];
+    for (const subject of settings.enabledSubjects) {
+      const rows = await progressAttempts(subject);
+      const progress = computeProgress(
+        rows.map((a) => ({ difficulty: a.difficulty, correct: a.correct === 1, answeredAt: a.answered_at })),
+      );
+      const counts = await countByScope(subject);
+      const session = await findSession(todayStr, subject);
+      subjects.push({
+        subject,
+        progress,
+        ratio: progressRatio(progress),
+        common: counts.common,
+        mine: counts.mine,
+        total: counts.common + counts.mine,
+        clinicCount: await countClinicItems(subject),
+        today: today.subjects.includes(subject),
+        doneToday: !!session?.completed_at,
+      });
+    }
+
     set({
       settings,
       today,
+      subjects,
       daysToExam,
       examLabel: exam ? (exam.kind === 'midterm' ? '중간고사' : '기말고사') : null,
       reviewCount: (await listReviewQueue()).length,

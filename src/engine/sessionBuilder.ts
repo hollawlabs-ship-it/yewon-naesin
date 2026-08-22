@@ -6,16 +6,75 @@
  *
  * 이 모듈은 DB를 모른다. 후보 목록을 받아 계획을 돌려주는 순수 함수다.
  */
-import type { Difficulty, ItemFormat, SessionPlan, SessionStage, SubjectKey } from '../types';
+import type {
+  Difficulty,
+  ItemFormat,
+  SessionPhase,
+  SessionPlan,
+  SessionStage,
+  SourceScope,
+  SubjectKey,
+} from '../types';
 import { isDueForExam, overdueDays, ymd } from './spacedRepetition';
+import type { SubjectProgress } from './progression';
+
+/* ═══════════════ 진행 순서 (SPEC 1) ═══════════════ */
+
+/**
+ * 기초는 두 번 돈다: 공통 자료로 한 번, 내가 올린 자료로 한 번.
+ *
+ * 순서가 중요하다. 표준 개념을 먼저 세우고, 그 위에 오늘 배운 것을 얹는다.
+ * 반대로 하면 유인물의 낯선 표현이 개념보다 먼저 들어와서 아이가 헤맨다.
+ */
+export const PHASE_ORDER: SessionPhase[] = [
+  'common_concept',
+  'common_basic',
+  'mine_concept',
+  'mine_basic',
+  'applied',
+  'advanced',
+];
+
+export const PHASE_SPEC: Record<
+  SessionPhase,
+  { kind: 'concept' | 'items'; difficulty: Difficulty; scope: SourceScope | null; stage: SessionStage; label: string }
+> = {
+  common_concept: { kind: 'concept', difficulty: 'basic', scope: 'common', stage: 'concept', label: '공통 개념' },
+  common_basic: { kind: 'items', difficulty: 'basic', scope: 'common', stage: 'basic', label: '공통 문제' },
+  mine_concept: { kind: 'concept', difficulty: 'basic', scope: 'mine', stage: 'concept', label: '내 자료 개념' },
+  mine_basic: { kind: 'items', difficulty: 'basic', scope: 'mine', stage: 'basic', label: '내 자료 문제' },
+  applied: { kind: 'items', difficulty: 'applied', scope: null, stage: 'applied', label: '응용' },
+  advanced: { kind: 'items', difficulty: 'advanced', scope: null, stage: 'advanced', label: '심화' },
+};
+
+/** 자료 출처를 공통/내 것으로 가른다. 나눠받은 유인물은 "내 것"이다. */
+export function scopeOfSource(sourceType: string): SourceScope {
+  return sourceType === 'handout' || sourceType === 'notebook' ? 'mine' : 'common';
+}
 
 /* ═══════════════ 타임박스 (SPEC 1) ═══════════════ */
 
-export const STAGE_BUDGET: Record<'default' | 'math', Record<SessionStage, number>> = {
-  // 국어 · 영어 · 사회 · 과학 — 900초
-  default: { concept: 180, basic: 240, applied: 300, advanced: 180 },
-  // 수학 — 1800초
-  math: { concept: 300, basic: 480, applied: 600, advanced: 420 },
+/**
+ * SPEC 1의 concept+basic 예산을 공통/내 자료 넷으로 쪼갠 것.
+ * 합계는 그대로다 — 국·영·사·과 420초, 수학 780초.
+ */
+export const PHASE_BUDGET: Record<'default' | 'math', Record<SessionPhase, number>> = {
+  default: {
+    common_concept: 90,
+    common_basic: 120,
+    mine_concept: 90,
+    mine_basic: 120,
+    applied: 300,
+    advanced: 180,
+  },
+  math: {
+    common_concept: 150,
+    common_basic: 240,
+    mine_concept: 150,
+    mine_basic: 240,
+    applied: 600,
+    advanced: 420,
+  },
 };
 
 export const SUBJECT_BUDGET_SEC: Record<SubjectKey, number> = {
@@ -26,14 +85,7 @@ export const SUBJECT_BUDGET_SEC: Record<SubjectKey, number> = {
   math: 1800,
 };
 
-export const budgetFor = (s: SubjectKey) => STAGE_BUDGET[s === 'math' ? 'math' : 'default'];
-
-/** 단계별로 어떤 난이도의 문항을 꺼내는가 */
-const STAGE_DIFFICULTY: Record<Exclude<SessionStage, 'concept'>, Difficulty> = {
-  basic: 'basic',
-  applied: 'applied',
-  advanced: 'advanced',
-};
+export const budgetFor = (s: SubjectKey) => PHASE_BUDGET[s === 'math' ? 'math' : 'default'];
 
 /* ═══════════════ 요일 로테이션 (SPEC 2) ═══════════════ */
 
@@ -151,6 +203,8 @@ export interface PoolItem {
   reviewStage: number;
   nextDue: string | null;
   createdAt: string; // ISO
+  /** 공통 자료에서 나온 문항인가, 내가 올린 자료에서 나온 문항인가 */
+  scope: SourceScope;
   /** 수학: verify_variant.py 통과 여부. false면 절대 출제하지 않는다 (CLAUDE.md 규칙 3) */
   verified: boolean;
 }
@@ -161,6 +215,7 @@ export interface PoolConceptCard {
   standardCode: string | null;
   emphasisScore: number;
   createdAt: string;
+  scope: SourceScope;
 }
 
 export interface BuildInput {
@@ -180,10 +235,15 @@ export interface BuildInput {
   formatTarget?: Partial<Record<ItemFormat, number>>;
   /** 오답 클리닉: 틀린 적 있는 문항만 */
   clinicOnly?: boolean;
+  /** 과목별 단계 진행. 없으면 전부 열린 것으로 본다 (테스트·시험대비 모드) */
+  progress?: SubjectProgress;
 }
 
 export interface StagePlan {
+  phase: SessionPhase;
   stage: SessionStage;
+  scope: SourceScope | null;
+  label: string;
   budgetSec: number;
   estimatedSec: number;
   itemIds: string[];
@@ -196,7 +256,9 @@ export interface BuiltSession {
   /** 왜 이렇게 짰는지. 검수와 디버깅용 */
   notes: string[];
   /** 후보가 모자라 못 채운 단계 */
-  shortfall: Array<{ stage: SessionStage; missingSec: number }>;
+  shortfall: Array<{ phase: SessionPhase; missingSec: number }>;
+  /** 잠겨서 오늘 세션에 안 들어간 단계 */
+  locked: SessionPhase[];
 }
 
 export function buildSession(input: BuildInput): BuiltSession {
@@ -234,64 +296,114 @@ export function buildSession(input: BuildInput): BuiltSession {
     if (boosted.length) notes.push('시험지 분석 반영: ' + boosted.join(', ') + ' 유형을 끌어올렸습니다.');
   }
 
+  const cards = [...input.conceptCards].filter((c) => c.subject === input.subject);
   const used = new Set<string>();
+  const usedCards = new Set<string>();
   const stages: StagePlan[] = [];
+  const locked: SessionPhase[] = [];
 
-  /* ── concept: 개념카드 ── */
-  const conceptBudget = Math.round(budgets.concept * speed);
-  const cards = [...input.conceptCards]
-    .filter((c) => c.subject === input.subject)
-    .sort((a, b) => cardScore(b, today, input.masteryByStandard) - cardScore(a, today, input.masteryByStandard));
-  // 카드 1장 = 30초로 잡는다 (5~7장 / 180초)
-  const cardCount = Math.max(0, Math.floor(conceptBudget / 30));
-  const conceptCardIds = cards.slice(0, cardCount).map((c) => c.id);
-  stages.push({
-    stage: 'concept',
-    budgetSec: conceptBudget,
-    estimatedSec: conceptCardIds.length * 30,
-    itemIds: [],
-    conceptCardIds,
-  });
-  if (conceptCardIds.length < Math.min(5, cardCount)) {
-    shortfall.push({ stage: 'concept', missingSec: conceptBudget - conceptCardIds.length * 30 });
-  }
+  // 잠긴 단계는 아예 조립하지 않는다. 열리지 않은 심화를 계획에만 넣어두면
+  // "남은 문항"이 부풀어 보이고, 아이는 끝나지 않는 세션을 보게 된다.
+  const progress = input.progress;
+  const unlocked = (phase: SessionPhase) =>
+    phase === 'applied' ? (progress?.appliedUnlocked ?? true)
+    : phase === 'advanced' ? (progress?.advancedUnlocked ?? true)
+    : true;
 
-  /* ── basic / applied / advanced ── */
-  for (const stage of ['basic', 'applied', 'advanced'] as const) {
-    const budgetSec = Math.round(budgets[stage] * speed);
-    const wanted = STAGE_DIFFICULTY[stage];
+  /**
+   * 한쪽 자료가 없으면 그 예산을 같은 기초 단계의 다른 쪽으로 넘긴다.
+   * 유인물을 아직 안 찍었다고 오늘 학습량이 반으로 줄면 안 된다.
+   */
+  const has = (scope: SourceScope, kind: 'concept' | 'items') =>
+    kind === 'concept'
+      ? cards.some((c) => c.scope === scope)
+      : pool.some((i) => i.scope === scope && i.difficulty === 'basic');
 
+  const budgetOf = (phase: SessionPhase): number => {
+    const spec = PHASE_SPEC[phase];
+    let sec = budgets[phase];
+    if (spec.scope) {
+      const other: SourceScope = spec.scope === 'common' ? 'mine' : 'common';
+      const otherPhase = PHASE_ORDER.find(
+        (p) => PHASE_SPEC[p].scope === other && PHASE_SPEC[p].kind === spec.kind,
+      );
+      if (otherPhase && !has(other, spec.kind)) sec += budgets[otherPhase];
+    }
+    return Math.round(sec * speed);
+  };
+
+  for (const phase of PHASE_ORDER) {
+    const spec = PHASE_SPEC[phase];
+
+    if (!unlocked(phase)) {
+      locked.push(phase);
+      continue;
+    }
+
+    const budgetSec = budgetOf(phase);
+
+    /* ── 개념카드 단계 ── */
+    if (spec.kind === 'concept') {
+      const picked = cards
+        .filter((c) => c.scope === spec.scope && !usedCards.has(c.id))
+        .sort((a, b) => cardScore(b, today, input.masteryByStandard) - cardScore(a, today, input.masteryByStandard))
+        // 카드 1장 = 30초
+        .slice(0, Math.max(0, Math.floor(budgetSec / 30)));
+      picked.forEach((c) => usedCards.add(c.id));
+
+      if (!picked.length) continue; // 빈 단계는 화면에 내보내지 않는다
+
+      stages.push({
+        phase,
+        stage: spec.stage,
+        scope: spec.scope,
+        label: spec.label,
+        budgetSec,
+        estimatedSec: picked.length * 30,
+        itemIds: [],
+        conceptCardIds: picked.map((c) => c.id),
+      });
+      continue;
+    }
+
+    /* ── 문항 단계 ── */
     const candidates = pool
       .filter((i) => !used.has(i.id))
-      .filter((i) => i.difficulty === wanted)
+      .filter((i) => i.difficulty === spec.difficulty)
+      .filter((i) => (spec.scope ? i.scope === spec.scope : true))
       .map((i) => ({
         item: i,
-        score: itemScore(i, {
-          today,
-          daysToExam,
-          mastery: input.masteryByStandard,
-          formatBonus,
-        }),
+        score: itemScore(i, { today, daysToExam, mastery: input.masteryByStandard, formatBonus }),
       }))
       .sort((a, b) => b.score - a.score);
 
     const picked = fillBudget(candidates, budgetSec, speed);
     picked.forEach((p) => used.add(p.id));
 
-    const estimated = picked.reduce((a, i) => a + Math.round(i.targetTimeSec * speed), 0);
-    stages.push({ stage, budgetSec, estimatedSec: estimated, itemIds: picked.map((i) => i.id) });
-
-    if (estimated < budgetSec * 0.6) {
-      shortfall.push({ stage, missingSec: budgetSec - estimated });
+    if (!picked.length) {
+      if (spec.scope) shortfall.push({ phase, missingSec: budgetSec });
+      continue;
     }
+
+    const estimated = picked.reduce((a, i) => a + Math.round(i.targetTimeSec * speed), 0);
+    stages.push({
+      phase,
+      stage: spec.stage,
+      scope: spec.scope,
+      label: spec.label,
+      budgetSec,
+      estimatedSec: estimated,
+      itemIds: picked.map((i) => i.id),
+    });
+
+    if (estimated < budgetSec * 0.6) shortfall.push({ phase, missingSec: budgetSec - estimated });
   }
 
-  if (shortfall.length) {
-    notes.push(
-      '문항이 부족한 단계: ' +
-        shortfall.map((s) => s.stage).join(', ') +
-        '. 유인물을 더 찍으면 다음 배치에서 채워집니다.',
-    );
+  if (shortfall.some((s) => PHASE_SPEC[s.phase].scope === 'mine')) {
+    notes.push('오늘 찍은 자료가 없어서 공통 문제로 채웠어요. 유인물을 찍으면 내 자료 단계가 생겨요.');
+  }
+  if (locked.length) {
+    notes.push(progress?.nextStepLabel ?? '');
   }
 
   const plan: SessionPlan = {
@@ -299,14 +411,16 @@ export function buildSession(input: BuildInput): BuiltSession {
     subject: input.subject,
     budgetSec: SUBJECT_BUDGET_SEC[input.subject],
     stages: stages.map((s) => ({
+      phase: s.phase,
       stage: s.stage,
+      scope: s.scope,
       budgetSec: s.budgetSec,
       itemIds: s.itemIds,
       conceptCardIds: s.conceptCardIds,
     })),
   };
 
-  return { plan, stages, notes, shortfall };
+  return { plan, stages, notes: notes.filter(Boolean), shortfall, locked };
 }
 
 /** 예산이 남는 동안만 담는다. 넘치면 담지 않는다 — 세션은 끝이 있어야 한다. */
@@ -404,13 +518,18 @@ export type LadderAction =
   | { kind: 'finish'; message: string };
 
 export interface LadderInput {
-  stage: SessionStage;
+  /** 방금 끝난 단계 */
+  phase: SessionPhase;
+  /** 다음에 올 단계. 없으면 세션 끝 */
+  nextPhase: SessionPhase | null;
+  /** 기초 전체(공통+내 자료) 누적 성적. 기초 안에서는 중간 판정을 하지 않는다 */
+  basicCorrect: number;
+  basicAnswered: number;
+  /** 방금 끝난 단계의 성적 */
   correct: number;
   answered: number;
   remainingSec: number;
-  /** advanced 단계에 남아 있는 문항의 평균 목표시간 */
   nextItemSec: number;
-  hasAdvancedItems: boolean;
 }
 
 /**
@@ -419,29 +538,32 @@ export interface LadderInput {
  * advanced는 절대 강제하지 않는다. 시간이 모자라면 "내일 도전"으로 저장한다.
  */
 export function ladderDecision(i: LadderInput): LadderAction {
-  const acc = i.answered > 0 ? i.correct / i.answered : 0;
-
-  if (i.stage === 'concept') {
-    return { kind: 'advance', to: 'basic', extraItems: 0, message: null };
+  if (!i.nextPhase) {
+    return { kind: 'finish', message: '오늘 분량 끝.' };
   }
 
-  if (i.stage === 'basic') {
+  // 시간이 모자라면 무엇도 강제하지 않는다. 남은 건 "내일 도전"으로.
+  if (i.remainingSec < i.nextItemSec) {
+    return { kind: 'finish', message: '오늘 분량 끝. 남은 문항은 "내일 도전"에 저장했어요.' };
+  }
+
+  const next = PHASE_SPEC[i.nextPhase];
+
+  // 기초 → 응용 관문. 기초 안(공통↔내 자료)에서는 중간 판정을 하지 않는다 —
+  // 공통 문제 몇 개 틀렸다고 유인물 단계로 못 가면 오늘 배운 걸 못 본다.
+  if (next.difficulty === 'applied' && i.basicAnswered > 0) {
+    const acc = i.basicCorrect / i.basicAnswered;
     if (acc < 0.7) {
       return {
         kind: 'remedial',
-        message: '기초에서 ' + pct(acc) + '이에요. 응용으로 넘어가지 않고 같은 개념을 한 번 더 봅니다.',
+        message: '기초에서 ' + pct(acc) + '이에요. 응용으로 넘어가지 않고 틀린 것부터 다시 봅니다.',
       };
     }
-    return { kind: 'advance', to: 'applied', extraItems: 0, message: null };
   }
 
-  if (i.stage === 'applied') {
-    if (!i.hasAdvancedItems) {
-      return { kind: 'finish', message: '오늘 분량 끝. 심화 문항은 아직 만들어지지 않았어요.' };
-    }
-    if (i.remainingSec < i.nextItemSec) {
-      return { kind: 'finish', message: '오늘 분량 끝. 심화는 "내일 도전"에 저장했어요.' };
-    }
+  // 응용 → 심화. 잘했으면 한 문항 더 준다 (SPEC 1).
+  if (next.difficulty === 'advanced') {
+    const acc = i.answered > 0 ? i.correct / i.answered : 0;
     const extra = acc >= 0.85 ? 1 : 0;
     return {
       kind: 'advance',
@@ -451,11 +573,7 @@ export function ladderDecision(i: LadderInput): LadderAction {
     };
   }
 
-  // advanced
-  if (i.remainingSec < i.nextItemSec) {
-    return { kind: 'finish', message: '오늘 분량 끝. 남은 심화는 "내일 도전"에 저장했어요.' };
-  }
-  return { kind: 'offer_advanced', message: '한 문항 더 해볼까요? 그만해도 오늘 분량은 끝났어요.' };
+  return { kind: 'advance', to: next.stage, extraItems: 0, message: null };
 }
 
 const pct = (v: number) => Math.round(v * 100) + '%';

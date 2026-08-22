@@ -1,46 +1,26 @@
 /**
- * 홈 — 오늘의 학습 (SPEC 10)
+ * 홈 — 과목이 첫 화면이다 (SPEC 10)
  *
- * 이 화면이 답해야 하는 것은 하나다: "오늘 뭘 하면 되지?"
- * 그래서 오늘 할 과목 카드가 가장 크고, 나머지는 조용하다.
+ * 이 화면이 답해야 하는 것 둘:
+ *   1) 지금 어느 과목을 할까
+ *   2) 그 과목에서 나는 어디까지 왔나 (기초 → 응용 → 심화)
+ *
+ * 오늘 로테이션은 강조일 뿐 잠금이 아니다. 하고 싶은 과목을 언제든 누를 수 있다.
  */
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useState } from 'react';
 import { RefreshControl, ScrollView, View } from 'react-native';
 import { router, useFocusEffect } from 'expo-router';
-import { color, radius, space, SUBJECT_COLOR, SUBJECT_LABEL } from '../../src/theme/tokens';
+import { color, LEVEL_COLOR, LEVEL_LABEL, radius, space, SUBJECT_COLOR, SUBJECT_LABEL } from '../../src/theme/tokens';
 import { Badge, Button, Card, Divider, Empty, Eyebrow, ProgressBar, Row, SectionTitle, Spacer, T } from '../../src/theme/ui';
-import { useApp } from '../../src/store/useApp';
-import { countClinicItems, countItems, findSession } from '../../src/db/repo';
-import { ymd } from '../../src/engine/spacedRepetition';
+import { useApp, type SubjectCardData } from '../../src/store/useApp';
 import { SUBJECT_BUDGET_SEC } from '../../src/engine/sessionBuilder';
-import type { SubjectKey } from '../../src/types';
+import type { Difficulty } from '../../src/types';
+
+const LEVELS: Difficulty[] = ['basic', 'applied', 'advanced'];
 
 export default function HomeScreen() {
-  const { today, daysToExam, examLabel, reviewCount, capturesToday, refresh, settings } = useApp();
-  const [done, setDone] = useState<Record<string, boolean>>({});
-  const [bank, setBank] = useState<Record<string, number>>({});
-  const [wrong, setWrong] = useState<Record<string, number>>({});
+  const { today, subjects, daysToExam, examLabel, reviewCount, capturesToday, refresh } = useApp();
   const [refreshing, setRefreshing] = useState(false);
-
-  const load = useCallback(async () => {
-    if (!today) return;
-    const doneMap: Record<string, boolean> = {};
-    const bankMap: Record<string, number> = {};
-    const wrongMap: Record<string, number> = {};
-    for (const s of today.subjects) {
-      const session = await findSession(ymd(new Date()), s);
-      doneMap[s] = !!session?.completed_at;
-      bankMap[s] = (await countItems(s)).total;
-      wrongMap[s] = await countClinicItems(s);
-    }
-    setDone(doneMap);
-    setBank(bankMap);
-    setWrong(wrongMap);
-  }, [today]);
-
-  useEffect(() => {
-    void load();
-  }, [load]);
 
   useFocusEffect(
     useCallback(() => {
@@ -51,12 +31,10 @@ export default function HomeScreen() {
   const onRefresh = async () => {
     setRefreshing(true);
     await refresh();
-    await load();
     setRefreshing(false);
   };
 
   const examMode = today?.mode === 'exam';
-  const completedCount = today ? today.subjects.filter((s) => done[s]).length : 0;
 
   return (
     <ScrollView
@@ -72,62 +50,44 @@ export default function HomeScreen() {
             D-{daysToExam}
           </T>
           <T size="caption" tone="muted" style={{ marginTop: space.xs }}>
-            {planLabel(daysToExam)}
+            {planLabel(daysToExam)} · 이 기간엔 단계 잠금 없이 범위 전체를 돌아요.
           </T>
         </Card>
       ) : null}
 
-      <Eyebrow>{new Date().getMonth() + 1}월 {new Date().getDate()}일 {today?.weekdayLabel ?? ''}요일</Eyebrow>
+      <Eyebrow>
+        {new Date().getMonth() + 1}월 {new Date().getDate()}일 {today?.weekdayLabel ?? ''}요일
+      </Eyebrow>
       <T size="title" bold style={{ marginTop: space.xs }}>
-        {today?.mode === 'rest' ? '오늘은 쉬는 날' : today?.mode === 'clinic' ? '오답 클리닉' : '오늘의 학습'}
+        어떤 과목 할까요?
       </T>
       {today?.note ? (
         <T size="caption" tone="muted" style={{ marginTop: space.xs }}>
           {today.note}
         </T>
+      ) : today?.subjects.length ? (
+        <T size="caption" tone="muted" style={{ marginTop: space.xs }}>
+          오늘 순서는 {today.subjects.map((s) => SUBJECT_LABEL[s]).join(' · ')}예요. 다른 과목을 눌러도 돼요.
+        </T>
       ) : null}
 
       <Spacer h={space.lg} />
 
-      {!today || !today.subjects.length ? (
+      {!subjects.length ? (
         <Empty
-          title="오늘은 예정된 학습이 없어요"
-          body="오늘 배운 유인물을 찍어두면 내일 문제로 나와요."
-          action={{ label: '유인물 찍기', onPress: () => router.push('/capture') }}
+          title="켜진 과목이 없어요"
+          body="설정에서 학습할 과목을 골라 주세요."
+          action={{ label: '설정 열기', onPress: () => router.push('/settings') }}
         />
       ) : (
-        <>
-          <Row justify="space-between" style={{ marginBottom: space.sm }}>
-            <T size="caption" tone="muted">
-              {completedCount} / {today.subjects.length}과목 완료
-            </T>
-            <T size="caption" tone="muted">
-              약 {Math.round(today.totalSec / 60)}분
-            </T>
-          </Row>
-          <ProgressBar value={completedCount / today.subjects.length} />
-          <Spacer h={space.lg} />
-
-          {today.subjects.map((s) => (
-            <SubjectCard
-              key={s}
-              subject={s}
-              done={!!done[s]}
-              bankCount={bank[s] ?? 0}
-              wrongCount={wrong[s] ?? 0}
-              promoted={today.promoted.includes(s)}
-              clinic={today.mode === 'clinic'}
-              daysToExam={daysToExam}
-            />
-          ))}
-        </>
+        subjects.map((s) => <SubjectCard key={s.subject} data={s} daysToExam={daysToExam} />)
       )}
 
       <Spacer h={space.xl} />
       <Divider />
       <Spacer h={space.lg} />
 
-      <SectionTitle hint="검수는 하루 2~3건을 넘지 않게 임계값을 조절해요.">오늘의 캡처</SectionTitle>
+      <SectionTitle hint="찍은 자료는 다음 세션의 '내 자료' 단계로 들어가요.">오늘의 캡처</SectionTitle>
       <Card>
         <Row justify="space-between">
           <View>
@@ -138,11 +98,7 @@ export default function HomeScreen() {
               {capturesToday}장
             </T>
           </View>
-          <Button
-            label={capturesToday ? '더 찍기' : '찍기'}
-            variant="secondary"
-            onPress={() => router.push('/capture')}
-          />
+          <Button label={capturesToday ? '더 찍기' : '찍기'} variant="secondary" onPress={() => router.push('/capture')} />
         </Row>
 
         {reviewCount > 0 ? (
@@ -162,36 +118,14 @@ export default function HomeScreen() {
           </>
         ) : null}
       </Card>
-
-      {settings.enabledSubjects.length === 1 ? (
-        <>
-          <Spacer h={space.lg} />
-          <T size="micro" tone="faint">
-            지금은 {SUBJECT_LABEL[settings.enabledSubjects[0]]}만 켜져 있어요. 2주간 매일 찍는 습관이 붙으면 설정에서 과목을 늘려요.
-          </T>
-        </>
-      ) : null}
     </ScrollView>
   );
 }
 
-function SubjectCard({
-  subject,
-  done,
-  bankCount,
-  wrongCount,
-  promoted,
-  clinic,
-  daysToExam,
-}: {
-  subject: SubjectKey;
-  done: boolean;
-  bankCount: number;
-  wrongCount: number;
-  promoted: boolean;
-  clinic: boolean;
-  daysToExam: number | null;
-}) {
+/* ─────────────────── 과목 카드 ─────────────────── */
+
+function SubjectCard({ data, daysToExam }: { data: SubjectCardData; daysToExam: number | null }) {
+  const { subject, progress, ratio, common, mine, total, clinicCount, today, doneToday } = data;
   const tint = SUBJECT_COLOR[subject];
   const minutes = Math.round(SUBJECT_BUDGET_SEC[subject] / 60);
 
@@ -199,11 +133,11 @@ function SubjectCard({
     <Card
       style={{ marginBottom: space.md, borderLeftWidth: 4, borderLeftColor: tint }}
       onPress={
-        bankCount
+        total
           ? () =>
               router.push({
                 pathname: '/session/[subject]',
-                params: { subject, clinic: clinic ? '1' : '0', dte: daysToExam === null ? '' : String(daysToExam) },
+                params: { subject, clinic: '0', dte: daysToExam === null ? '' : String(daysToExam) },
               })
           : undefined
       }
@@ -214,37 +148,121 @@ function SubjectCard({
             <T size="title" bold>
               {SUBJECT_LABEL[subject]}
             </T>
-            {promoted ? <Badge label="오늘 찍은 것" tint={tint} /> : null}
-            {done ? <Badge label="완료" tint={color.correct} /> : null}
+            {today ? <Badge label="오늘 순서" tint={tint} /> : null}
+            {doneToday ? <Badge label="완료" tint={color.correct} /> : null}
           </Row>
           <T size="caption" tone="muted" style={{ marginTop: space.xs }}>
-            {clinic && wrongCount > 0
-              ? '오답 ' + wrongCount + '문항 다시'
-              : minutes + '분 · 문제은행 ' + bankCount + '문항'}
+            {minutes}분 · 공통 {common}문항 · 내 자료 {mine}문항
           </T>
         </View>
-
-        {done ? (
+        {doneToday ? (
           <View style={[stamp, { borderColor: color.correct }]}>
             <T size="caption" tone="correct" bold>
               끝
             </T>
           </View>
-        ) : bankCount ? (
+        ) : total ? (
           <T size="title" tone="faint">
             ›
           </T>
         ) : null}
       </Row>
 
-      {!bankCount ? (
+      {!total ? (
         <T size="caption" tone="muted" style={{ marginTop: space.md }}>
           아직 이 과목 문항이 없어요. 유인물을 찍으면 여기에 쌓여요.
         </T>
-      ) : null}
+      ) : (
+        <>
+          <Spacer h={space.lg} />
+          <LevelLadder
+            level={progress.level}
+            appliedUnlocked={progress.appliedUnlocked}
+            advancedUnlocked={progress.advancedUnlocked}
+          />
+
+          <Spacer h={space.md} />
+          <ProgressBar value={ratio} tint={LEVEL_COLOR[progress.level]} />
+          <T size="micro" tone="faint" style={{ marginTop: space.sm }}>
+            {progress.nextStepLabel}
+          </T>
+
+          {mine === 0 ? (
+            <T size="micro" tone="faint" style={{ marginTop: space.xs }}>
+              내 자료가 없어서 공통 문제로만 진행해요.
+            </T>
+          ) : null}
+
+          {clinicCount > 0 ? (
+            <Row gap={space.sm} style={{ marginTop: space.md }}>
+              <Badge label={'오답 ' + clinicCount} tint={color.wrong} />
+              <T size="micro" tone="faint">
+                토요일 오답 클리닉에서 다시 나와요.
+              </T>
+            </Row>
+          ) : null}
+        </>
+      )}
     </Card>
   );
 }
+
+/** 기초 → 응용 → 심화. 잠긴 단계는 흐리게, 지금 단계는 채워서. */
+function LevelLadder({
+  level,
+  appliedUnlocked,
+  advancedUnlocked,
+}: {
+  level: Difficulty;
+  appliedUnlocked: boolean;
+  advancedUnlocked: boolean;
+}) {
+  const unlocked: Record<Difficulty, boolean> = {
+    basic: true,
+    applied: appliedUnlocked,
+    advanced: advancedUnlocked,
+  };
+
+  return (
+    <Row gap={space.xs}>
+      {LEVELS.map((lv, i) => {
+        const on = unlocked[lv];
+        const current = lv === level;
+        return (
+          <React.Fragment key={lv}>
+            {i > 0 ? (
+              <T size="micro" tone="faint">
+                ›
+              </T>
+            ) : null}
+            <View
+              style={[
+                levelChip,
+                on
+                  ? current
+                    ? { backgroundColor: LEVEL_COLOR[lv], borderColor: LEVEL_COLOR[lv] }
+                    : { borderColor: LEVEL_COLOR[lv] }
+                  : { borderColor: color.line, backgroundColor: color.surfaceAlt },
+              ]}
+            >
+              <T size="micro" bold tone={on ? (current ? 'onAccent' : 'default') : 'faint'}>
+                {on ? '' : '🔒 '}
+                {LEVEL_LABEL[lv]}
+              </T>
+            </View>
+          </React.Fragment>
+        );
+      })}
+    </Row>
+  );
+}
+
+const levelChip = {
+  paddingHorizontal: space.md,
+  paddingVertical: 5,
+  borderRadius: radius.pill,
+  borderWidth: 1,
+};
 
 const stamp = {
   width: 40,
