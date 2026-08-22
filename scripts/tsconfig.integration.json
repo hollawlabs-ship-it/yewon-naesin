@@ -1,0 +1,11 @@
+{
+  "extends": "../tsconfig.json",
+  "compilerOptions": {
+    "baseUrl": "..",
+    "paths": {
+      "@/*": ["src/*"],
+      "expo-sqlite": ["scripts/shims/expo-sqlite-node.ts"]
+    }
+  },
+  "include": ["integration-check.ts", "shims/**/*.ts", "../src/**/*.ts"]
+}

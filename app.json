@@ -1,0 +1,38 @@
+{
+  "expo": {
+    "name": "예원 내신",
+    "slug": "yewon-naesin",
+    "scheme": "yewon",
+    "version": "0.1.0",
+    "orientation": "portrait",
+    "userInterfaceStyle": "light",
+    "newArchEnabled": true,
+    "ios": {
+      "supportsTablet": true,
+      "bundleIdentifier": "com.yewon.naesin",
+      "infoPlist": {
+        "NSCameraUsageDescription": "유인물과 필기를 찍어 다음 날 문제로 만들기 위해 카메라를 사용합니다."
+      }
+    },
+    "android": {
+      "package": "com.yewon.naesin",
+      "permissions": [
+        "CAMERA"
+      ]
+    },
+    "plugins": [
+      "expo-router",
+      [
+        "expo-camera",
+        {
+          "cameraPermission": "유인물과 필기를 찍어 다음 날 문제로 만들기 위해 카메라를 사용합니다."
+        }
+      ],
+      "expo-sqlite",
+      "expo-asset"
+    ],
+    "experiments": {
+      "typedRoutes": true
+    }
+  }
+}

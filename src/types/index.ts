@@ -1,0 +1,197 @@
+/** 도메인 타입. DB 스키마(db/schema.sql)와 1:1로 대응한다. */
+
+export type SubjectKey = 'korean' | 'math' | 'english' | 'social' | 'science';
+
+export type Difficulty = 'basic' | 'applied' | 'advanced';
+
+export type ItemFormat = 'blank' | 'mc_correct' | 'mc_incorrect' | 'short' | 'step';
+
+export type SourceType = 'handout' | 'notebook' | 'textbook' | 'workbook' | 'past_exam';
+
+export type DistractorRule =
+  | 'concept_confusion'
+  | 'scope_error'
+  | 'causal_reversal'
+  | 'numeric_distortion'
+  | 'partial_truth'
+  // 수학 전용
+  | 'sign_error'
+  | 'order_error'
+  | 'reciprocal_error'
+  | 'off_by_one';
+
+export type ErrorCause = 'concept_gap' | 'calc_slip' | 'misread' | 'careless' | 'timeout';
+
+export type SessionStage = 'concept' | 'basic' | 'applied' | 'advanced';
+
+/** 개념 카드 — 캡처에서 추출된 개념 1개 단위 */
+export interface ConceptCard {
+  id: string;
+  subject: SubjectKey;
+  unitPath: string[];
+  standardCode: string | null; // NCIC 성취기준 코드 (예: '9수01-04')
+  text: string;
+  /** 빈칸 후보의 문자 인덱스 범위. 우선순위 순으로 정렬 */
+  blankCandidates: Array<{ start: number; end: number; kind: 'term' | 'number' | 'connective' | 'morpheme' }>;
+  sourceCaptureId: string;
+  emphasisScore: number; // 0~1
+}
+
+export interface Choice {
+  id: string;
+  text: string;
+  /** 오답인 경우 어떤 규칙으로 만들어졌는지. 오답 원인 분류에 쓰인다 */
+  distractorRule?: DistractorRule;
+  /** 참 진술의 원문 근거. 없으면 선택지로 쓸 수 없다 (CLAUDE.md 규칙 4) */
+  sourceSpan?: { captureId: string; start: number; end: number };
+}
+
+export interface Item {
+  id: string;
+  subject: SubjectKey;
+  curriculumVer: '2015개정' | '2022개정';
+  textbookIsbn: string | null;
+  unitPath: string[];
+  standardCode: string | null;
+  skillTags: string[];
+  difficulty: Difficulty;
+  /** 누적 응답으로 갱신되는 난이도 추정치 (IRT b). 초기값 0 */
+  irtB: number;
+  /** 세션 타임박스 계산의 기준 (초) */
+  targetTimeSec: number;
+  format: ItemFormat;
+  stem: string; // 발문. LaTeX는 $...$로 감싼다
+  choices: Choice[] | null;
+  answer: string;
+  solutionSteps: string[];
+  source: {
+    type: SourceType;
+    capturedAt: string; // ISO date
+    emphasisScore: number;
+  };
+  /** 수학 변형 문항인 경우 원본 템플릿 id */
+  variantOf: string | null;
+  exposureCount: number;
+  lastSeen: string | null;
+  nextDue: string | null;
+}
+
+/** 수학 변형 템플릿 */
+export interface Template {
+  id: string;
+  subject: 'math';
+  /** LaTeX 패턴. 파라미터는 {a}, {b} 형태로 표기 */
+  pattern: string;
+  params: Record<string, { range: [number, number]; exclude?: number[] }>;
+  /** SymPy가 평가할 파이썬 표현식. 전부 참이어야 통과 */
+  constraints: string[];
+  difficultyAxes: Record<Difficulty, string>;
+  distractorRules: DistractorRule[];
+}
+
+/** 캡처 1건 (유인물 1장 또는 필기 1페이지) */
+export interface Capture {
+  id: string;
+  subject: SubjectKey;
+  sourceType: SourceType;
+  localUri: string; // 원본은 기기 로컬에만. DB에 바이너리를 넣지 않는다
+  capturedAt: string;
+  ocrText: string | null;
+  ocrConfidence: number | null; // < 0.85면 검수 큐로
+  emphasisRegions: Array<{ x: number; y: number; w: number; h: number; kind: 'highlight' | 'star' | 'underline' }>;
+  status: 'pending' | 'ocr_done' | 'needs_review' | 'ingested';
+}
+
+/** 문항 1개 응답 로그 */
+export interface Attempt {
+  id: string;
+  itemId: string;
+  answeredAt: string;
+  correct: boolean;
+  chosenChoiceId: string | null;
+  elapsedSec: number;
+  cause: ErrorCause | null; // 오답일 때만
+  /** 간격반복 단계 인덱스 (REVIEW_INTERVALS의 index) */
+  reviewStage: number;
+}
+
+/** 하루치 세션 계획 */
+export interface SessionPlan {
+  date: string;
+  subject: SubjectKey;
+  budgetSec: number;
+  stages: Array<{
+    stage: SessionStage;
+    budgetSec: number;
+    itemIds: string[];
+    conceptCardIds?: string[];
+  }>;
+}
+
+/** 성취기준별 숙달도 */
+export interface Mastery {
+  standardCode: string;
+  subject: SubjectKey;
+  score: number; // 0~100
+  attempts: number;
+  updatedAt: string;
+}
+
+/** 단원별 출제 예상 (시험대비 모드) */
+export interface UnitForecast {
+  unitPath: string[];
+  subject: SubjectKey;
+  hoursWeight: number; // 수업 시수 비중 0~1
+  noteDensity: number; // 필기 밀도 0~1
+  emphasisScore: number; // 강조 점수 0~1
+  pastExamFreq: number; // 기출 빈도 0~1 (자료 없으면 0)
+  probability: number; // 가중합 결과 0~1
+  mastery: number; // 0~100
+}
+
+/* ═══════════════ 학부모 리포트 (SPEC 11) ═══════════════ */
+
+export type ReportChannel = 'email' | 'kakao_self' | 'telegram';
+export type ReportKind = 'weekly' | 'exam_prep' | 'exam_result' | 'alert';
+
+export interface Guardian {
+  id: string;
+  label: string; // '엄마', '아빠'
+  email: string | null;
+  /** 카카오는 "나에게 보내기"만 자동 발송 가능하므로 보호자 본인 토큰이 필요하다 */
+  kakaoRefreshToken: string | null;
+  kakaoConnectedAt: string | null;
+  telegramChatId: string | null;
+  channels: ReportChannel[];
+  alertsEnabled: boolean;
+}
+
+export interface DeliveryLog {
+  id: string;
+  reportId: string;
+  guardianId: string;
+  channel: ReportChannel;
+  target: string;
+  ok: boolean;
+  error: string | null;
+  attempt: number;
+  sentAt: string;
+}
+
+/* ═══════════════ 시험지 분석 (SPEC 12) ═══════════════ */
+
+export type PaperScope = 'school' | 'benchmark';
+
+export interface Paper {
+  id: string;
+  scope: PaperScope;
+  schoolName: string | null;
+  subject: SubjectKey;
+  term: string;
+  examKind: 'midterm' | 'final';
+  textbookIsbn: string | null;
+  totalPoints: number | null;
+  /** 원본은 기기 로컬에만 */
+  localUri: string | null;
+  uploadedAt: string;
+}

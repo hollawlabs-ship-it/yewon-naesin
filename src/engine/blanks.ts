@@ -1,0 +1,347 @@
+/**
+ * 괄호 넣기 — 빈칸 선정 (SPEC 3.1)
+ *
+ * 무작위 마스킹 금지. "~이다"를 지우면 학습 효과가 0이다.
+ * 우선순위: 1) 전문용어·고유명사  2) 수치·연도·조건  3) 인과 접속어  4) 문법 형태소
+ *
+ * 이 모듈은 순수 함수만 둔다. DB·네트워크를 부르지 않는다.
+ */
+import type { SubjectKey } from '../types';
+
+export type BlankKind = 'term' | 'number' | 'connective' | 'morpheme';
+
+export interface BlankCandidate {
+  start: number;
+  end: number;
+  kind: BlankKind;
+  /** 0~1. 같은 kind 안에서의 우선순위 */
+  score: number;
+  /** 왜 이 자리가 뽑혔는지. 검수 큐에서 사람이 판단할 근거 */
+  reason: string;
+}
+
+/* ─────────────────── kind별 기본 가중치 ─────────────────── */
+
+const KIND_WEIGHT: Record<BlankKind, number> = {
+  term: 1.0,
+  number: 0.8,
+  connective: 0.6,
+  morpheme: 0.4,
+};
+
+/** 국어·영어는 형태소가 실제 출제 대상이라 순위를 올린다 */
+const SUBJECT_KIND_BOOST: Partial<Record<SubjectKey, Partial<Record<BlankKind, number>>>> = {
+  korean: { morpheme: 0.5, term: -0.1 },
+  english: { morpheme: 0.5, term: -0.1 },
+};
+
+/* ─────────────────── 1. 전문 용어 ─────────────────── */
+
+/**
+ * 교과서·유인물에서 용어를 정의하는 문형.
+ * "…를 X라고 한다" 의 X가 그 문장이 가르치려는 바로 그 단어다.
+ */
+const DEFINITION_PATTERNS: Array<{ re: RegExp; group: number; reason: string }> = [
+  // "…라고 하며" 를 빠뜨리면 안 된다. 교과서가 문장을 잇는 가장 흔한 방식이고,
+  // 놓치면 그 문장은 빈칸 후보가 0개가 되어 문제로 만들어지지 않는다.
+  { re: /([가-힣A-Za-z0-9·\s]{2,20}?)\s*(?:이)?라고\s*(?:한다|하며|하고|부른다|부르며)/g, group: 1, reason: '정의문의 피정의어' },
+  { re: /([가-힣A-Za-z0-9·\s]{2,20}?)\s*(?:이)?라\s*(?:한다|하며|부른다)/g, group: 1, reason: '정의문의 피정의어' },
+  { re: /([가-힣A-Za-z0-9·]{2,20})\s*(?:이)?란(?=\s|$)/g, group: 1, reason: '정의문의 주제어' },
+  { re: /([가-힣A-Za-z0-9·]{2,20})\s*:\s*/g, group: 1, reason: '용어 표제' },
+];
+
+/** 과학·사회 용어의 꼬리. 이걸로 끝나면 전문용어일 확률이 높다. */
+const TERM_SUFFIX = [
+  '현상', '작용', '반응', '법칙', '원리', '에너지', '운동', '구조', '기관', '조직', '세포',
+  '분자', '원자', '이온', '화합물', '물질', '농도', '밀도', '압력', '온도', '전류', '전압',
+  '저항', '자기장', '중력', '마찰력', '부력', '용해도', '증발', '응결', '풍화', '퇴적',
+  '제도', '정책', '문화', '사회', '경제', '기후', '지형', '인구', '도시', '산업', '무역',
+];
+
+/** 지워도 학습이 안 되는 말. 절대 빈칸으로 쓰지 않는다. */
+const STOPWORDS = new Set([
+  '이다', '있다', '없다', '한다', '된다', '같다', '많다', '적다', '크다', '작다',
+  '그것', '이것', '저것', '경우', '때문', '사용', '이용', '발생', '가지', '통해',
+  '위해', '대해', '따라', '이런', '그런', '모든', '어떤', '다음', '다른', '여러',
+]);
+
+const JOSA = /(은|는|이|가|을|를|와|과|의|에|에서|으로|로|도|만|부터|까지|보다|처럼|에게|한테|이라고|라고|이란|란)$/;
+
+function stripJosa(word: string): string {
+  const m = word.match(JOSA);
+  if (!m) return word;
+  const stem = word.slice(0, word.length - m[0].length);
+  return stem.length >= 2 ? stem : word;
+}
+
+function findTerms(text: string, hints: string[]): BlankCandidate[] {
+  const out: BlankCandidate[] = [];
+  const seen = new Set<string>();
+
+  const push = (start: number, end: number, score: number, reason: string) => {
+    const raw = text.slice(start, end).trim();
+    if (raw.length < 2 || raw.length > 20) return;
+    if (STOPWORDS.has(raw)) return;
+    const key = start + ':' + end;
+    if (seen.has(key)) return;
+    seen.add(key);
+    out.push({ start, end, kind: 'term', score, reason });
+  };
+
+  // (a) 호출자가 넘긴 용어 사전 — 개념카드 추출 단계에서 확보한 것. 가장 신뢰도가 높다.
+  for (const h of hints) {
+    if (h.length < 2) continue;
+    let from = 0;
+    for (;;) {
+      const i = text.indexOf(h, from);
+      if (i < 0) break;
+      push(i, i + h.length, 1.0, '개념카드 용어 사전');
+      from = i + h.length;
+    }
+  }
+
+  // (b) 정의문
+  for (const { re, group, reason } of DEFINITION_PATTERNS) {
+    re.lastIndex = 0;
+    let m: RegExpExecArray | null;
+    while ((m = re.exec(text))) {
+      const captured = m[group];
+      if (!captured) continue;
+      const trimmed = captured.trim();
+      const offset = m.index + m[0].indexOf(trimmed);
+      const word = stripJosa(trimmed.split(/\s+/).slice(-2).join(' '));
+      const wi = text.indexOf(word, offset);
+      if (wi >= 0) push(wi, wi + word.length, 0.95, reason);
+    }
+  }
+
+  // (c) 용어 꼬리
+  for (const suffix of TERM_SUFFIX) {
+    let from = 0;
+    for (;;) {
+      const i = text.indexOf(suffix, from);
+      if (i < 0) break;
+      from = i + suffix.length;
+      // 꼬리 앞의 한글 덩어리까지 포함해 하나의 용어로 잡는다
+      let s = i;
+      while (s > 0 && /[가-힣]/.test(text[s - 1])) s -= 1;
+      if (i + suffix.length - s >= 3) push(s, i + suffix.length, 0.7, '전문용어 어미 -' + suffix);
+    }
+  }
+
+  // (d) 괄호 안 원어·기호 표기 — 예: 광합성(photosynthesis)
+  const paren = /([가-힣]{2,10})\s*\(\s*[A-Za-z][A-Za-z\s]{2,}\)/g;
+  let p: RegExpExecArray | null;
+  while ((p = paren.exec(text))) {
+    push(p.index, p.index + p[1].length, 0.85, '원어 병기 용어');
+  }
+
+  return out;
+}
+
+/* ─────────────────── 2. 수치 · 연도 · 조건 ─────────────────── */
+
+const UNIT = '년|월|일|℃|도|%|퍼센트|kg|g|mg|km|m|cm|mm|L|mL|N|J|W|V|A|Hz|초|분|시간|개|배|명|원|kPa|atm';
+const NUMBER_RE = new RegExp('\\d+(?:\\.\\d+)?(?:\\s*(?:' + UNIT + '))?', 'g');
+
+function findNumbers(text: string): BlankCandidate[] {
+  const out: BlankCandidate[] = [];
+  NUMBER_RE.lastIndex = 0;
+  let m: RegExpExecArray | null;
+  while ((m = NUMBER_RE.exec(text))) {
+    const raw = m[0];
+    const hasUnit = /[^\d.\s]/.test(raw);
+    const isYear = /^(1[89]|20)\d{2}\s*년?$/.test(raw);
+    // 목록 번호("1.", "2)")는 내용이 아니다
+    const before = text.slice(Math.max(0, m.index - 2), m.index);
+    const after = text.slice(m.index + raw.length, m.index + raw.length + 1);
+    if (!hasUnit && /^[.)]$/.test(after) && /^(^|\s)$/.test(before)) continue;
+
+    out.push({
+      start: m.index,
+      end: m.index + raw.length,
+      kind: 'number',
+      score: isYear ? 0.95 : hasUnit ? 0.85 : 0.5,
+      reason: isYear ? '연도' : hasUnit ? '단위를 가진 수치' : '수치',
+    });
+  }
+  return out;
+}
+
+/* ─────────────────── 3. 인과 접속어 ─────────────────── */
+
+/** 논리 구조를 묻는 자리. 여기를 비우면 문장의 뼈대를 이해했는지 드러난다. */
+export const CONNECTIVES = [
+  '따라서', '그러므로', '그래서', '왜냐하면', '때문에', '반면에', '반면', '하지만',
+  '그러나', '그런데', '즉', '예를 들어', '이와 같이', '결과적으로', '이에 따라', '또한',
+];
+
+/** 서로 바꿔 넣으면 문장이 거짓이 되는 짝. 오답 선택지 생성이 여기서 나온다. */
+export const CONNECTIVE_OPPOSITE: Record<string, string> = {
+  따라서: '반면에',
+  그러므로: '반면에',
+  그래서: '하지만',
+  왜냐하면: '그러므로',
+  때문에: '그럼에도',
+  반면에: '따라서',
+  반면: '따라서',
+  하지만: '그래서',
+  그러나: '따라서',
+  결과적으로: '처음에는',
+  이에따라: '이와 무관하게',
+};
+
+function findConnectives(text: string): BlankCandidate[] {
+  const out: BlankCandidate[] = [];
+  for (const c of CONNECTIVES) {
+    let from = 0;
+    for (;;) {
+      const i = text.indexOf(c, from);
+      if (i < 0) break;
+      from = i + c.length;
+      const causal = ['따라서', '그러므로', '왜냐하면', '때문에', '결과적으로', '이에 따라'].includes(c);
+      out.push({
+        start: i,
+        end: i + c.length,
+        kind: 'connective',
+        score: causal ? 0.8 : 0.5,
+        reason: causal ? '인과 접속어' : '대조·나열 접속어',
+      });
+    }
+  }
+  return out;
+}
+
+/* ─────────────────── 4. 문법 형태소 ─────────────────── */
+
+/** 국어·영어 전용. 조사·어미처럼 형태가 의미를 바꾸는 자리. */
+const MORPHEME_RE = /(?:은|는|이|가|을|를|에게|께서|으로써|로써|으로서|로서|이라도|라도|더라도|았|었|겠|시|더|네|구나)(?=\s|$|[.,)])/g;
+
+function findMorphemes(text: string): BlankCandidate[] {
+  const out: BlankCandidate[] = [];
+  MORPHEME_RE.lastIndex = 0;
+  let m: RegExpExecArray | null;
+  while ((m = MORPHEME_RE.exec(text))) {
+    // 앞에 실질 형태소가 붙어 있어야 조사·어미다
+    if (m.index === 0 || /\s/.test(text[m.index - 1])) continue;
+    const discriminating = ['으로써', '로써', '으로서', '로서', '더라도', '이라도'].includes(m[0]);
+    out.push({
+      start: m.index,
+      end: m.index + m[0].length,
+      kind: 'morpheme',
+      score: discriminating ? 0.8 : 0.35,
+      reason: discriminating ? '의미를 가르는 조사' : '문법 형태소',
+    });
+  }
+  return out;
+}
+
+/* ─────────────────── 통합 ─────────────────── */
+
+export interface BlankOptions {
+  subject: SubjectKey;
+  /** 개념카드 추출 단계에서 확보한 용어 목록. 있으면 정확도가 크게 오른다. */
+  termHints?: string[];
+  /** 한 문장에서 뽑을 최대 빈칸 수. 2개를 넘기면 문장이 읽히지 않는다. */
+  max?: number;
+}
+
+/**
+ * 우선순위대로 정렬된 빈칸 후보를 돌려준다.
+ * 겹치는 구간은 점수가 높은 쪽만 남긴다.
+ */
+export function findBlankCandidates(text: string, opts: BlankOptions): BlankCandidate[] {
+  const boost = SUBJECT_KIND_BOOST[opts.subject] ?? {};
+
+  const all = [
+    ...findTerms(text, opts.termHints ?? []),
+    ...findNumbers(text),
+    ...findConnectives(text),
+    ...(opts.subject === 'korean' || opts.subject === 'english' ? findMorphemes(text) : []),
+  ].map((c) => ({
+    ...c,
+    score: clamp01(c.score * (KIND_WEIGHT[c.kind] + (boost[c.kind] ?? 0))),
+  }));
+
+  all.sort((a, b) => b.score - a.score || a.start - b.start);
+
+  const kept: BlankCandidate[] = [];
+  for (const c of all) {
+    if (kept.some((k) => c.start < k.end && k.start < c.end)) continue; // 겹침 제거
+    kept.push(c);
+    if (kept.length >= (opts.max ?? 6)) break;
+  }
+
+  // 후보가 하나도 없으면 그 개념카드는 영영 문제가 되지 않는다.
+  // 무작위로 지우지는 않되(SPEC 3.1), 문장의 주제어는 지울 만한 자리다.
+  if (!kept.length) {
+    const topic = findTopicNoun(text);
+    if (topic) kept.push(topic);
+  }
+
+  return kept.sort((a, b) => b.score - a.score);
+}
+
+/**
+ * 마지막 수단: 조사가 붙은 주제어/목적어를 빈칸으로 쓴다.
+ *
+ * "지구계는 …" 의 `지구계`, "…힘을 …" 의 `힘` 같은 자리다.
+ * 무작위 마스킹과 다른 점은 위치를 문장 구조로 정한다는 것이다 —
+ * 조사 앞의 명사는 그 문장이 무엇에 대한 문장인지를 담고 있다.
+ */
+function findTopicNoun(text: string): BlankCandidate | null {
+  const re = /([가-힣]{2,12})(을|를|은|는)(?=\s)/g;
+  let m: RegExpExecArray | null;
+  let best: BlankCandidate | null = null;
+
+  while ((m = re.exec(text))) {
+    const word = m[1];
+    if (STOPWORDS.has(word)) continue;
+    if (/^(그것|이것|저것|여기|거기|우리|사람|경우|때문|다음|모두)$/.test(word)) continue;
+
+    // 목적어(을/를)가 주제어(은/는)보다 정의 대상일 확률이 높다
+    const score = (m[2] === '을' || m[2] === '를' ? 0.34 : 0.3) + Math.min(word.length, 6) * 0.005;
+    if (!best || score > best.score) {
+      best = {
+        start: m.index,
+        end: m.index + word.length,
+        kind: 'term',
+        score,
+        reason: '문장의 주제어 (다른 후보가 없어 선택)',
+      };
+    }
+  }
+  return best;
+}
+
+/** 문장 하나를 괄호넣기 발문으로 바꾼다. 답은 원문 그대로다. */
+export function maskSentence(
+  text: string,
+  blank: Pick<BlankCandidate, 'start' | 'end'>,
+): { stem: string; answer: string } {
+  const answer = text.slice(blank.start, blank.end);
+  const width = Math.max(4, Math.min(12, answer.length * 2));
+  const stem = text.slice(0, blank.start) + '( ' + ' '.repeat(width) + ' )' + text.slice(blank.end);
+  return { stem, answer };
+}
+
+/**
+ * 채점. 아이가 손으로 친 답이라 공백·괄호·조사 차이는 봐준다.
+ * 다만 다른 단어를 맞다고 해주지는 않는다.
+ */
+export function gradeBlank(input: string, answer: string): boolean {
+  const norm = (v: string) =>
+    v
+      .trim()
+      .toLowerCase()
+      .replace(/\s+/g, '')
+      .replace(/[()[\]{}·,.'"]/g, '');
+  const a = norm(input);
+  const b = norm(answer);
+  if (!a) return false;
+  if (a === b) return true;
+  // 조사만 다른 경우 허용: "광합성을" vs "광합성"
+  return stripJosa(a) === stripJosa(b) && stripJosa(b).length >= 2;
+}
+
+const clamp01 = (v: number) => Math.max(0, Math.min(1, v));

@@ -1,0 +1,4 @@
+# 줄바꿈은 저장소에 LF로 통일한다. Windows 체크아웃에서만 CRLF로 바뀐다.
+* text=auto eol=lf
+*.png binary
+*.jpg binary
