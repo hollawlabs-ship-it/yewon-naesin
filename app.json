@@ -32,7 +32,12 @@
       "expo-asset"
     ],
     "experiments": {
-      "typedRoutes": true
+      "typedRoutes": true,
+      "baseUrl": "/yewon-naesin"
+    },
+    "web": {
+      "bundler": "metro",
+      "output": "single"
     }
   }
 }

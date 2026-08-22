@@ -12,7 +12,7 @@ import { classifyError } from '../engine/errorCause';
 import { gradeBlank } from '../engine/blanks';
 import { scoreStandard } from '../engine/mastery';
 import { ymd } from '../engine/spacedRepetition';
-import { setSetting } from '../db/client';
+import { getSetting, setSetting } from '../db/client';
 import {
   completeSession,
   conceptCardPool,
@@ -70,6 +70,8 @@ interface SessionState {
   correctItemIds: string[];
   /** 이번 세션에서 답한 문항 (맞든 틀리든). 기초 관문 판정에 쓴다 */
   answeredItemIds: string[];
+  /** 실제 풀이 속도. 개인 속도 계수 보정에 쓴다 */
+  paceSamples: Array<{ elapsedSec: number; targetTimeSec: number }>;
 
   start: (subject: SubjectKey, opts?: { clinicOnly?: boolean; daysToExam?: number | null }) => Promise<void>;
   submitBlank: (input: string) => Promise<void>;
@@ -100,6 +102,7 @@ const EMPTY = {
   causeCounts: {} as Record<ErrorCause, number>,
   correctItemIds: [] as string[],
   answeredItemIds: [] as string[],
+  paceSamples: [] as Array<{ elapsedSec: number; targetTimeSec: number }>,
 };
 
 export const useSession = create<SessionState>((set, get) => ({
@@ -115,6 +118,7 @@ export const useSession = create<SessionState>((set, get) => ({
       masteryMap(),
       progressAttempts(subject),
     ]);
+    const speedFactor = Number(await getSetting('speed_factor', '1.0')) || 1;
 
     const progress = computeProgress(
       attempts.map((a) => ({ difficulty: a.difficulty, correct: a.correct === 1, answeredAt: a.answered_at })),
@@ -125,7 +129,7 @@ export const useSession = create<SessionState>((set, get) => ({
       subject,
       items,
       conceptCards: cards,
-      speedFactor: 1,
+      speedFactor,
       daysToExam: opts?.daysToExam ?? null,
       masteryByStandard: mastery,
       clinicOnly: opts?.clinicOnly,
@@ -276,12 +280,13 @@ export const useSession = create<SessionState>((set, get) => ({
     if (s.sessionId) await completeSession(s.sessionId);
 
     // 개인 속도 계수 갱신. 다음 세션의 문항 수가 여기에 맞춰진다.
-    const samples = s.stages
-      .flatMap((st) => st.items)
-      .slice(0, s.totals.answered)
-      .map((i) => ({ elapsedSec: i.targetTimeSec, targetTimeSec: i.targetTimeSec }));
-    const next = updateSpeedFactor(1, samples);
-    await setSetting('speed_factor', String(next));
+    //
+    // 실제 소요시간(paceSamples)을 쓴다. 목표시간을 그대로 넣으면 비율이 늘 1이라
+    // 계수가 영원히 움직이지 않는다 — 저장은 되는데 아무 일도 안 하는 상태가 된다.
+    // 이전 값에서 이어서 보정해야 한 세션의 컨디션에 계수가 휘둘리지 않는다.
+    const prev = Number(await getSetting('speed_factor', '1.0')) || 1;
+    const next = updateSpeedFactor(prev, s.paceSamples);
+    if (next !== prev) await setSetting('speed_factor', String(next));
 
     set({ finished: true });
   },
@@ -372,6 +377,7 @@ async function grade(
   set({
     correctItemIds: correct ? [...s.correctItemIds, item.id] : s.correctItemIds,
     answeredItemIds: [...s.answeredItemIds, item.id],
+    paceSamples: timedOut ? s.paceSamples : [...s.paceSamples, { elapsedSec, targetTimeSec: item.targetTimeSec }],
     feedback: { correct, explanation: explanation.trim(), cause, causeConfidence, correctAnswerText: answerText(item) },
     stageScore: { correct: s.stageScore.correct + (correct ? 1 : 0), answered: s.stageScore.answered + 1 },
     totals: {

@@ -15,7 +15,7 @@ import type {
 import type { PoolConceptCard, PoolItem } from '../engine/sessionBuilder';
 import { all, json, one, run, tx, uid } from './client';
 import { nextReview, nowIso, ymd } from '../engine/spacedRepetition';
-import { scopeOfSource } from '../engine/sessionBuilder';
+import { scopeOfSource } from '../scope';
 
 /* ═══════════════ 캡처 ═══════════════ */
 

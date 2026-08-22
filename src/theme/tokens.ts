@@ -90,14 +90,6 @@ export const motion = {
   stamp: 420,
 } as const;
 
-export const SUBJECT_LABEL = {
-  korean: '국어',
-  math: '수학',
-  english: '영어',
-  social: '사회',
-  science: '과학',
-} as const;
-
 export const SUBJECT_COLOR = {
   korean: color.korean,
   math: color.math,
@@ -106,53 +98,14 @@ export const SUBJECT_COLOR = {
   science: color.science,
 } as const;
 
-export const DIFFICULTY_LABEL = {
-  basic: '기초',
-  applied: '응용',
-  advanced: '심화',
-} as const;
-
-export const FORMAT_LABEL = {
-  blank: '괄호 넣기',
-  mc_correct: '옳은 것 고르기',
-  mc_incorrect: '옳지 않은 것 고르기',
-  short: '단답',
-  step: '서술형',
-} as const;
-
-export const CAUSE_LABEL = {
-  concept_gap: '개념 미형성',
-  calc_slip: '계산 실수',
-  misread: '문제 해석 오류',
-  careless: '부주의',
-  timeout: '시간 부족',
-} as const;
-
-export const STAGE_LABEL = {
-  concept: '개념',
-  basic: '기초',
-  applied: '응용',
-  advanced: '심화',
-} as const;
-
-/** 세션 진행 단계 (SPEC 1). 기초는 공통 → 내 자료 순서로 두 번 돈다 */
-export const PHASE_LABEL = {
-  common_concept: '공통 개념',
-  common_basic: '공통 문제',
-  mine_concept: '내 자료 개념',
-  mine_basic: '내 자료 문제',
-  applied: '응용',
-  advanced: '심화',
-} as const;
-
-export const LEVEL_LABEL = {
-  basic: '기초',
-  applied: '응용',
-  advanced: '심화',
-} as const;
-
 export const LEVEL_COLOR = {
   basic: color.accent,
   applied: color.warn,
   advanced: color.wrong,
 } as const;
+
+/**
+ * 한국어 라벨은 도메인 지식이라 `src/labels.ts` 하나에만 둔다.
+ * 화면이 tokens 에서 같이 꺼내 쓸 수 있도록 여기서 다시 내보낸다.
+ */
+export { SUBJECT_KO as SUBJECT_LABEL, CAUSE_KO as CAUSE_LABEL, DIFFICULTY_KO as LEVEL_LABEL } from '../labels';

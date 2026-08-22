@@ -17,3 +17,5 @@ papers/
 
 expo-env.d.ts
 # @end expo-cli
+# 웹 빌드 산출물
+dist/

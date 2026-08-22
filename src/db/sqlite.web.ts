@@ -21,8 +21,10 @@ let sqlJs: SqlJsStatic | null = null;
 
 async function getSqlJs(): Promise<SqlJsStatic> {
   if (sqlJs) return sqlJs;
-  // wasm 은 public/ 에서 그대로 서빙된다 (npm 스크립트가 복사해 둔다)
-  sqlJs = await initSqlJs({ locateFile: (f: string) => '/' + f });
+  // wasm 은 public/ 에서 그대로 서빙된다 (npm 스크립트가 복사해 둔다).
+  // GitHub Pages 는 /<repo>/ 하위라서 루트 절대경로('/sql-wasm.wasm')로 찾으면 404 가 난다.
+  const base = (process.env.EXPO_BASE_URL ?? '').replace(/\/$/, '');
+  sqlJs = await initSqlJs({ locateFile: (f: string) => base + '/' + f });
   return sqlJs;
 }
 

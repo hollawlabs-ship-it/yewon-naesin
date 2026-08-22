@@ -17,6 +17,7 @@ import type {
 } from '../types';
 import { isDueForExam, overdueDays, ymd } from './spacedRepetition';
 import type { SubjectProgress } from './progression';
+import { SUBJECT_KO } from '../labels';
 
 /* ═══════════════ 진행 순서 (SPEC 1) ═══════════════ */
 
@@ -46,11 +47,6 @@ export const PHASE_SPEC: Record<
   applied: { kind: 'items', difficulty: 'applied', scope: null, stage: 'applied', label: '응용' },
   advanced: { kind: 'items', difficulty: 'advanced', scope: null, stage: 'advanced', label: '심화' },
 };
-
-/** 자료 출처를 공통/내 것으로 가른다. 나눠받은 유인물은 "내 것"이다. */
-export function scopeOfSource(sourceType: string): SourceScope {
-  return sourceType === 'handout' || sourceType === 'notebook' ? 'mine' : 'common';
-}
 
 /* ═══════════════ 타임박스 (SPEC 1) ═══════════════ */
 
@@ -578,13 +574,6 @@ export function ladderDecision(i: LadderInput): LadderAction {
 
 const pct = (v: number) => Math.round(v * 100) + '%';
 
-const SUBJECT_KO: Record<SubjectKey, string> = {
-  korean: '국어',
-  math: '수학',
-  english: '영어',
-  social: '사회',
-  science: '과학',
-};
 const subjectKo = (s: SubjectKey) => SUBJECT_KO[s];
 
 /** 개인 속도 계수 갱신. 한 번에 크게 움직이지 않는다. */

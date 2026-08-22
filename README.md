@@ -35,9 +35,9 @@ npm run check
 | 명령 | 무엇을 보는가 |
 |---|---|
 | `npm run typecheck` | 타입 |
-| `npm run check:engine` | 순수 함수 48건 — 빈칸 선정·오답 생성·세션 조립·간격반복·오답분류·숙달도·출제확률 |
-| `npm run check:db` | **데이터 경로 29건** — expo-sqlite 를 Node 내장 SQLite 로 바꿔 끼우고 하루 흐름을 통째로 실행 |
-| `npm run check:sql` | `schema.sql` 적용 + 앱 SQL 46개를 실제 스키마에 컴파일 (컬럼명·플레이스홀더 개수) |
+| `npm run check:engine` | 순수 함수 56건 — 빈칸 선정·오답 생성·세션 조립·단계 해금·간격반복·오답분류·숙달도·출제확률 |
+| `npm run check:db` | **데이터 경로 33건** — expo-sqlite 를 Node 내장 SQLite 로 바꿔 끼우고 하루 흐름을 통째로 실행 |
+| `npm run check:sql` | `schema.sql` 적용 + 앱 SQL 49개를 실제 스키마에 컴파일 (컬럼명·플레이스홀더 개수) |
 | `npm run check:math` | SymPy 검증 관문 자체 점검 — 정답 재계산·역산·난이도 축 |
 | `npm run check:bundle` | Metro 번들이 실제로 만들어지는지 (기기 없이) |
 
@@ -75,6 +75,21 @@ pip install sympy
 직접 찍은 자료는 남는다.
 
 ---
+
+## 웹으로 열어보기
+
+기기 없이 화면을 확인하는 경로다. **실제 사용 기기는 iOS/Android 이고**, 웹에서는
+`expo-sqlite` 대신 sql.js(wasm)가 돈다 (`src/db/sqlite.web.ts`).
+
+```bash
+npm run web
+```
+
+`main` 에 push 하면 `.github/workflows/deploy-web.yml` 이 GitHub Pages 로 배포한다.
+저장소 **Settings → Pages → Source** 를 `GitHub Actions` 로 한 번 바꿔 두어야 한다.
+
+웹에서 안 되는 것: 카메라 촬영(브라우저 카메라는 열리지만 파일 저장 경로가 없다),
+API 키 저장(보안 저장소가 없어 막아 두었다). 데이터는 브라우저 localStorage 에 남는다.
 
 ## 하루 흐름
 

@@ -1,0 +1,65 @@
+# 웹 버전을 GitHub Pages 로 배포한다.
+#
+# 실기기 없이 화면을 확인하려고 만든 경로다. 실제 사용 기기는 iOS/Android 이고,
+# 웹에서는 expo-sqlite 대신 sql.js(wasm)가 돈다 (src/db/sqlite.web.ts).
+#
+# 켜는 법: 저장소 Settings → Pages → Source 를 "GitHub Actions" 로 바꾼다.
+name: deploy-web
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+# 배포는 한 번에 하나만. 진행 중인 것을 취소하지는 않는다(빌드가 반쯤 올라가면 더 나쁘다).
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+
+      - run: npm ci
+
+      # 화면만 올라가고 로직이 깨져 있으면 확인의 의미가 없다.
+      - name: 검증
+        run: npm run typecheck && npm run check:engine
+
+      - name: 웹 빌드
+        run: |
+          node scripts/copy-sql-wasm.mjs
+          npx expo export --platform web --output-dir dist
+
+      # SPA 라서 /session/science 같은 깊은 링크는 서버에 파일이 없다.
+      # GitHub Pages 는 404.html 을 돌려주므로 index 를 복사해 라우터가 받게 한다.
+      - name: SPA 폴백
+        run: |
+          cp dist/index.html dist/404.html
+          touch dist/.nojekyll
+
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: dist
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4

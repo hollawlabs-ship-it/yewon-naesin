@@ -208,15 +208,10 @@ export function computeGaps(
   return gaps.sort((a, b) => Math.abs(b.gap) - Math.abs(a.gap));
 }
 
-const FORMAT_KO: Record<string, string> = {
-  blank: '괄호 넣기',
-  mc_correct: '옳은 것 고르기',
-  mc_incorrect: '옳지 않은 것 고르기',
-  short: '단답',
-  step: '서술형',
-};
-const DIFF_KO: Record<string, string> = { basic: '기초', applied: '응용', advanced: '심화' };
-const label = (d: BankGap['dimension'], k: string) => (d === 'format' ? FORMAT_KO[k] : DIFF_KO[k]) ?? k;
+import { DIFFICULTY_KO as DIFF_KO, FORMAT_KO } from '../labels';
+
+const label = (d: BankGap['dimension'], k: string) =>
+  (d === 'format' ? FORMAT_KO[k as ItemFormat] : DIFF_KO[k as Difficulty]) ?? k;
 const pct = (v: number) => `${Math.round(v * 100)}%`;
 
 /* ─────────────────── 출제확률 반영 ─────────────────── */
@@ -245,7 +240,10 @@ export function buildStyleHint(analysis: PaperAnalysis): string {
   const top = analysis.stemPatterns.slice(0, 3);
   const lines = [
     `이 학교의 ${analysis.meta.subject} 출제 성향 (${analysis.meta.term} ${analysis.meta.examKind === 'midterm' ? '중간' : '기말'}, ${analysis.questionCount}문항):`,
-    `- 유형: ${Object.entries(analysis.formatMix).filter(([, v]) => v > 0).map(([k, v]) => `${FORMAT_KO[k]} ${pct(v)}`).join(', ')}`,
+    `- 유형: ${Object.entries(analysis.formatMix)
+      .filter(([, v]) => v > 0)
+      .map(([k, v]) => `${FORMAT_KO[k as ItemFormat]} ${pct(v)}`)
+      .join(', ')}`,
     `- 난이도: 기초 ${pct(analysis.difficultyMix.basic)} / 응용 ${pct(analysis.difficultyMix.applied)} / 심화 ${pct(analysis.difficultyMix.advanced)}`,
     `- 자주 쓰는 발문: ${top.map((p) => `${p.label}(${p.count}회)`).join(', ')}`,
     `- 선택지 평균 길이: ${analysis.avgChoiceLength}자`,

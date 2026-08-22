@@ -7,6 +7,7 @@
  * 기본 채널은 이메일이고, 카카오는 요약 + 링크 보조 채널이다.
  */
 import type { ErrorCause, SubjectKey } from '../types';
+import { CAUSE_KO, SUBJECT_KO } from '../labels';
 
 /* ─────────────────────── 채널 ─────────────────────── */
 
@@ -66,14 +67,7 @@ export function buildHeadline(r: Omit<WeeklyReport, 'headline' | 'kind'>): strin
   return parts.join(' ');
 }
 
-const KO: Record<SubjectKey, string> = {
-  korean: '국어',
-  math: '수학',
-  english: '영어',
-  social: '사회',
-  science: '과학',
-};
-const ko = (s: SubjectKey) => KO[s];
+const ko = (s: SubjectKey) => SUBJECT_KO[s];
 
 /* ─────────────────── 채널별 렌더 ─────────────────── */
 
@@ -164,13 +158,6 @@ padding:24px;font-family:-apple-system,'Pretendard',sans-serif;color:#1B2430">
 </div></body></html>`;
 }
 
-const CAUSE_KO: Record<ErrorCause, string> = {
-  concept_gap: '개념 미형성',
-  calc_slip: '계산 실수',
-  misread: '문제 해석 오류',
-  careless: '부주의',
-  timeout: '시간 부족',
-};
 
 /* ─────────────────── 발송 ─────────────────── */
 
