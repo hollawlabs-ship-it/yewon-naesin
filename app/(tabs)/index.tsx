@@ -19,8 +19,9 @@ import type { Difficulty } from '../../src/types';
 const LEVELS: Difficulty[] = ['basic', 'applied', 'advanced'];
 
 export default function HomeScreen() {
-  const { today, subjects, daysToExam, examLabel, reviewCount, capturesToday, refresh } = useApp();
+  const { today, subjects, settings, daysToExam, examLabel, reviewCount, capturesToday, refresh } = useApp();
   const [refreshing, setRefreshing] = useState(false);
+  const active = subjects.find((s) => s.subject === settings.activeSubject) ?? null;
 
   useFocusEffect(
     useCallback(() => {
@@ -55,32 +56,34 @@ export default function HomeScreen() {
         </Card>
       ) : null}
 
-      <Eyebrow>
-        {new Date().getMonth() + 1}월 {new Date().getDate()}일 {today?.weekdayLabel ?? ''}요일
-      </Eyebrow>
-      <T size="title" bold style={{ marginTop: space.xs }}>
-        어떤 과목 할까요?
-      </T>
+      <Row justify="space-between" align="flex-end">
+        <View>
+          <Eyebrow>
+            {new Date().getMonth() + 1}월 {new Date().getDate()}일 {today?.weekdayLabel ?? ''}요일
+          </Eyebrow>
+          <T size="title" bold style={{ marginTop: space.xs }}>
+            {active ? SUBJECT_LABEL[active.subject] : '과목을 골라 주세요'}
+          </T>
+        </View>
+        <Button label="과목 바꾸기" variant="ghost" onPress={() => router.push('/intro?change=1')} />
+      </Row>
+
       {today?.note ? (
         <T size="caption" tone="muted" style={{ marginTop: space.xs }}>
           {today.note}
-        </T>
-      ) : today?.subjects.length ? (
-        <T size="caption" tone="muted" style={{ marginTop: space.xs }}>
-          오늘 순서는 {today.subjects.map((s) => SUBJECT_LABEL[s]).join(' · ')}예요. 다른 과목을 눌러도 돼요.
         </T>
       ) : null}
 
       <Spacer h={space.lg} />
 
-      {!subjects.length ? (
+      {!active ? (
         <Empty
-          title="켜진 과목이 없어요"
-          body="설정에서 학습할 과목을 골라 주세요."
-          action={{ label: '설정 열기', onPress: () => router.push('/settings') }}
+          title="아직 과목을 안 골랐어요"
+          body="어느 과목부터 할지 먼저 정해요."
+          action={{ label: '과목 고르기', onPress: () => router.push('/intro') }}
         />
       ) : (
-        subjects.map((s) => <SubjectCard key={s.subject} data={s} daysToExam={daysToExam} />)
+        <SubjectCard data={active} daysToExam={daysToExam} />
       )}
 
       <Spacer h={space.xl} />

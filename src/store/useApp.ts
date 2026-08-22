@@ -4,7 +4,7 @@
  */
 import { create } from 'zustand';
 import type { SubjectKey } from '../types';
-import { getDb, getSetting, getSettingJson, setSetting, setSettingJson } from '../db/client';
+import { getDb, getSetting, setSetting } from '../db/client';
 import {
   captureCountOn,
   capturedSubjectsOn,
@@ -16,7 +16,7 @@ import {
   progressAttempts,
 } from '../db/repo';
 import { computeProgress, progressRatio, type SubjectProgress } from '../engine/progression';
-import { planDay, type DayPlan } from '../engine/sessionBuilder';
+import { ALL_SUBJECTS, planDay, type DayPlan } from '../engine/sessionBuilder';
 import { diffDays, ymd } from '../engine/spacedRepetition';
 import type { ProviderId } from '../ocr';
 import '../ocr/manual';
@@ -24,8 +24,13 @@ import '../ocr/claudeVision';
 import { seedIfEmpty } from '../data/seed';
 
 export interface AppSettings {
-  /** v0.1은 과학만. 습관이 붙으면 늘린다 (CLAUDE.md 지금 상태) */
-  enabledSubjects: SubjectKey[];
+  /**
+   * 지금 공부하는 과목 하나. 인트로 화면에서 고른다.
+   *
+   * null 이면 아직 아무것도 안 골랐다는 뜻이고, 앱은 인트로로 보낸다.
+   * 설정 화면에는 두지 않는다 — 과목은 "설정"이 아니라 "지금 뭘 하는지"이기 때문이다.
+   */
+  activeSubject: SubjectKey | null;
   ocrProvider: ProviderId;
   speedFactor: number;
   examModeLeadDays: number;
@@ -66,7 +71,7 @@ interface AppState {
 }
 
 const DEFAULTS: AppSettings = {
-  enabledSubjects: ['science'],
+  activeSubject: null,
   ocrProvider: 'manual',
   speedFactor: 1,
   examModeLeadDays: 21,
@@ -97,8 +102,9 @@ export const useApp = create<AppState>((set, get) => ({
   },
 
   refresh: async () => {
+    const stored = await getSetting('active_subject', '');
     const settings: AppSettings = {
-      enabledSubjects: await getSettingJson<SubjectKey[]>('enabled_subjects', DEFAULTS.enabledSubjects),
+      activeSubject: ALL_SUBJECTS.includes(stored as SubjectKey) ? (stored as SubjectKey) : null,
       ocrProvider: (await getSetting('ocr_provider', DEFAULTS.ocrProvider)) as ProviderId,
       speedFactor: Number(await getSetting('speed_factor', '1.0')),
       examModeLeadDays: Number(await getSetting('exam_mode_lead_days', '21')),
@@ -116,12 +122,13 @@ export const useApp = create<AppState>((set, get) => ({
       capturedToday: await capturedSubjectsOn(todayStr),
       daysToExam,
       examModeLeadDays: settings.examModeLeadDays,
-      enabledSubjects: settings.enabledSubjects,
+      enabledSubjects: settings.activeSubject ? [settings.activeSubject] : ALL_SUBJECTS,
     });
 
-    // 첫 화면은 과목이 주인공이다. 오늘 로테이션은 강조일 뿐, 다른 과목도 언제든 들어간다.
+    // 다섯 과목 전부의 상태를 계산한다. 인트로 화면이 "어디에 뭐가 준비돼 있는지"를
+    // 보여줘야 아이가 감으로 고르지 않는다.
     const subjects: SubjectCardData[] = [];
-    for (const subject of settings.enabledSubjects) {
+    for (const subject of ALL_SUBJECTS) {
       const rows = await progressAttempts(subject);
       const progress = computeProgress(
         rows.map((a) => ({ difficulty: a.difficulty, correct: a.correct === 1, answeredAt: a.answered_at })),
@@ -153,7 +160,7 @@ export const useApp = create<AppState>((set, get) => ({
   },
 
   updateSettings: async (patch) => {
-    if (patch.enabledSubjects) await setSettingJson('enabled_subjects', patch.enabledSubjects);
+    if (patch.activeSubject !== undefined) await setSetting('active_subject', patch.activeSubject ?? '');
     if (patch.ocrProvider) await setSetting('ocr_provider', patch.ocrProvider);
     if (patch.speedFactor !== undefined) await setSetting('speed_factor', String(patch.speedFactor));
     if (patch.examModeLeadDays !== undefined)

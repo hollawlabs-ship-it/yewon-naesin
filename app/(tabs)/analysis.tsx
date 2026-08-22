@@ -4,7 +4,7 @@
  * 여기서 보여줄 것은 점수가 아니라 "무엇이 왜 틀렸는가"다.
  * 표본이 적을 때 그럴듯한 숫자를 만들어내지 않는다 — 부족하면 부족하다고 말한다.
  */
-import React, { useCallback, useState } from 'react';
+import React, { useCallback, useMemo, useState } from 'react';
 import { View } from 'react-native';
 import { useFocusEffect } from 'expo-router';
 import Svg, { Circle, Line, Polygon } from 'react-native-svg';
@@ -24,6 +24,11 @@ const CAUSE_MIN_SAMPLES = 5;
 
 export default function AnalysisScreen() {
   const { settings } = useApp();
+  // 지금 공부하는 과목만 본다. 안 고른 상태면 빈 화면 대신 아무것도 계산하지 않는다.
+  const activeSubjects = useMemo(
+    () => (settings.activeSubject ? [settings.activeSubject] : []),
+    [settings.activeSubject],
+  );
   const [weekAttempts, setWeekAttempts] = useState<{ total: number; correct: number; causes: ErrorCause[] }>({
     total: 0,
     correct: 0,
@@ -51,7 +56,7 @@ export default function AnalysisScreen() {
     // 출제 예상 — 캡처가 쌓여야 의미가 생긴다
     const masteryByCode = Object.fromEntries(m.map((x) => [x.standard_code, x.score]));
     const inputs = [];
-    for (const subject of settings.enabledSubjects) {
+    for (const subject of activeSubjects) {
       for (const u of await listUnits(subject)) {
         const path = JSON.parse(u.path) as string[];
         inputs.push({
@@ -74,7 +79,7 @@ export default function AnalysisScreen() {
         .map((x) => ({ label: x.unitPath[x.unitPath.length - 1] ?? x.unitPath[0], probability: x.probability, mastery: x.mastery })),
     );
     setCaveat(forecastCaveat(f));
-  }, [settings.enabledSubjects]);
+  }, [activeSubjects]);
 
   useFocusEffect(
     useCallback(() => {
@@ -87,7 +92,7 @@ export default function AnalysisScreen() {
   const wrongTotal = weekAttempts.causes.length;
   const enoughCauseSamples = wrongTotal >= CAUSE_MIN_SAMPLES;
 
-  const subjectScores = settings.enabledSubjects.map((s) => {
+  const subjectScores = activeSubjects.map((s) => {
     const rows = mastery.filter((m) => m.subject === s);
     const score = rows.length ? Math.round(rows.reduce((a, b) => a + b.score, 0) / rows.length) : 0;
     return { subject: s, score };

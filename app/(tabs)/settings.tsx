@@ -25,6 +25,7 @@ export default function SettingsScreen() {
   const { settings, updateSettings, refresh, daysToExam, examLabel } = useApp();
   const [key, setKey] = useState<string | null>(null);
   const [keyInput, setKeyInput] = useState('');
+  const [keyError, setKeyError] = useState<string | null>(null);
   const [examDate, setExamDate] = useState('');
   const [examKind, setExamKind] = useState<'midterm' | 'final'>('midterm');
   const [examId, setExamId] = useState<string | null>(null);
@@ -41,11 +42,19 @@ export default function SettingsScreen() {
     void load();
   }, [load]);
 
-  const toggleSubject = (s: SubjectKey) => {
-    const on = settings.enabledSubjects.includes(s);
-    const next = on ? settings.enabledSubjects.filter((x) => x !== s) : [...settings.enabledSubjects, s];
-    if (!next.length) return; // 과목을 전부 끄면 홈이 빈다
-    void updateSettings({ enabledSubjects: next });
+  const needsKey = settings.ocrProvider === 'claude_vision' && !key && secureStorageAvailable;
+
+  const saveKey = async () => {
+    const v = keyInput.trim();
+    // 형식만 본다. 진짜 유효한지는 첫 호출에서 드러난다 — 여기서 네트워크를 쓰지 않는다.
+    if (!v.startsWith('sk-ant-')) {
+      setKeyError('Anthropic 키는 sk-ant- 로 시작해요. 붙여넣기가 잘렸는지 확인해 주세요.');
+      return;
+    }
+    setKeyError(null);
+    await setApiKey(v);
+    setKeyInput('');
+    setKey(await getApiKey());
   };
 
   const saveExam = async () => {
@@ -81,20 +90,20 @@ export default function SettingsScreen() {
 
       <Spacer h={space.xl} />
 
-      <SectionTitle hint="v0.1은 과학 하나로 시작해요. 2주간 매일 찍는 습관이 붙으면 늘려요.">
-        학습할 과목
-      </SectionTitle>
-      <Row wrap gap={space.sm}>
-        {ALL_SUBJECTS.map((s) => (
-          <Chip
-            key={s}
-            label={SUBJECT_LABEL[s]}
-            selected={settings.enabledSubjects.includes(s)}
-            tint={SUBJECT_COLOR[s]}
-            onPress={() => toggleSubject(s)}
-          />
-        ))}
-      </Row>
+      {/* 과목은 설정이 아니라 "지금 뭘 하는지"다. 고르는 곳은 홈과 인트로 한 군데뿐. */}
+      <Card>
+        <Row justify="space-between">
+          <View>
+            <T size="caption" tone="muted">
+              지금 공부하는 과목
+            </T>
+            <T size="title" bold style={{ marginTop: space.xs }}>
+              {settings.activeSubject ? SUBJECT_LABEL[settings.activeSubject] : '아직 안 골랐어요'}
+            </T>
+          </View>
+          <Button label="바꾸기" variant="secondary" onPress={() => router.push('/intro?change=1')} />
+        </Row>
+      </Card>
 
       <Spacer h={space.xl} />
       <Divider />
@@ -151,48 +160,70 @@ export default function SettingsScreen() {
         />
       </Row>
 
-      {settings.ocrProvider === 'claude_vision' ? (
-        <>
-          <Spacer h={space.md} />
-          <Card>
-            <T size="caption" tone="muted" style={{ marginBottom: space.md }}>
-              Anthropic API 키가 필요해요. 키는 이 기기의 보안 저장소에만 들어가요.
-            </T>
-            {!secureStorageAvailable ? (
-              <T size="caption" tone="warn">
-                {WEB_NOTICE}
+      <Spacer h={space.lg} />
+
+      {/* API 키는 항상 보이게 둔다. 읽기 방식을 먼저 바꿔야만 나타나면 아무도 못 찾는다. */}
+      <Card tone={needsKey ? 'warn' : 'surface'}>
+        <Row justify="space-between">
+          <T size="body" bold>
+            Anthropic API 키
+          </T>
+          {key ? <Badge label="연결됨" tint={color.correct} /> : null}
+        </Row>
+        <T size="caption" tone="muted" style={{ marginTop: space.xs, lineHeight: 19 }}>
+          "Claude로 자동 읽기"에만 필요해요. 키는 이 기기의 보안 저장소에만 저장되고,
+          문제은행이나 서버로는 절대 나가지 않아요.
+        </T>
+
+        <Spacer h={space.md} />
+
+        {!secureStorageAvailable ? (
+          <T size="caption" tone="warn">
+            {WEB_NOTICE}
+          </T>
+        ) : key ? (
+          <Row justify="space-between">
+            <T size="body">{maskKey(key)}</T>
+            <Button
+              label="지우기"
+              variant="ghost"
+              onPress={async () => {
+                await clearApiKey();
+                setKey(null);
+                if (settings.ocrProvider === 'claude_vision') await updateSettings({ ocrProvider: 'manual' });
+              }}
+            />
+          </Row>
+        ) : (
+          <>
+            <Field
+              value={keyInput}
+              onChangeText={setKeyInput}
+              placeholder="sk-ant-..."
+              state={keyError ? 'wrong' : 'idle'}
+            />
+            {keyError ? (
+              <T size="caption" tone="wrong" style={{ marginTop: space.sm }}>
+                {keyError}
               </T>
-            ) : key ? (
-              <Row justify="space-between">
-                <T size="caption">{maskKey(key)}</T>
-                <Button
-                  label="지우기"
-                  variant="ghost"
-                  onPress={async () => {
-                    await clearApiKey();
-                    setKey(null);
-                  }}
-                />
-              </Row>
-            ) : (
-              <>
-                <Field value={keyInput} onChangeText={setKeyInput} placeholder="sk-ant-..." />
-                <Spacer h={space.sm} />
-                <Button
-                  label="키 저장"
-                  disabled={!keyInput.trim()}
-                  onPress={async () => {
-                    await setApiKey(keyInput);
-                    setKeyInput('');
-                    setKey(await getApiKey());
-                  }}
-                  full
-                />
-              </>
-            )}
-          </Card>
-        </>
-      ) : null}
+            ) : null}
+            <Spacer h={space.sm} />
+            <Button label="키 저장" disabled={!keyInput.trim()} onPress={saveKey} full />
+            <T size="micro" tone="faint" style={{ marginTop: space.sm }}>
+              console.anthropic.com 에서 발급받은 키를 붙여넣어요.
+            </T>
+          </>
+        )}
+
+        {needsKey ? (
+          <>
+            <Spacer h={space.md} />
+            <T size="caption" tone="warn">
+              "Claude로 자동 읽기"가 켜져 있는데 키가 없어요. 지금은 직접 입력으로 돌아가요.
+            </T>
+          </>
+        ) : null}
+      </Card>
 
       <Spacer h={space.lg} />
 

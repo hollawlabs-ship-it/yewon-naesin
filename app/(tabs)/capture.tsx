@@ -5,14 +5,16 @@
  * 선택지를 늘리지 않는다: 찍고 → 과목 확인 → 저장. 끝.
  */
 import React, { useRef, useState } from 'react';
-import { Image, Platform, View } from 'react-native';
+import { Image, Linking, Platform, Pressable, View } from 'react-native';
 import { CameraView, useCameraPermissions } from 'expo-camera';
 import { router } from 'expo-router';
 import * as FileSystem from 'expo-file-system';
+import * as ImagePicker from 'expo-image-picker';
 import { color, radius, space, SUBJECT_COLOR, SUBJECT_LABEL } from '../../src/theme/tokens';
 import { Badge, Button, Card, Chip, Divider, Field, Row, Screen, SectionTitle, Spacer, T } from '../../src/theme/ui';
 import { useApp } from '../../src/store/useApp';
 import { ingestCapture } from '../../src/ingest/pipeline';
+import { ALL_SUBJECTS } from '../../src/engine/sessionBuilder';
 import type { Capture, SubjectKey } from '../../src/types';
 
 const SOURCE_LABEL: Record<Capture['sourceType'], string> = {
@@ -32,7 +34,9 @@ export default function CaptureScreen() {
 
   const [phase, setPhase] = useState<Phase>('shoot');
   const [photoUri, setPhotoUri] = useState<string | null>(null);
-  const [subject, setSubject] = useState<SubjectKey>(settings.enabledSubjects[0] ?? 'science');
+  const [subject, setSubject] = useState<SubjectKey>(settings.activeSubject ?? 'science');
+  const [facing, setFacing] = useState<'back' | 'front'>('back');
+  const [busy, setBusy] = useState(false);
   const [sourceType, setSourceType] = useState<Capture['sourceType']>('handout');
   const [text, setText] = useState('');
   const [result, setResult] = useState<{ cards: number; items: number; note: string | null } | null>(null);
@@ -41,10 +45,40 @@ export default function CaptureScreen() {
   const usingVision = settings.ocrProvider === 'claude_vision';
 
   const shoot = async () => {
-    const photo = await cameraRef.current?.takePictureAsync({ quality: 1, skipProcessing: false });
-    if (!photo?.uri) return;
-    setPhotoUri(await persistPhoto(photo.uri));
-    setPhase('label');
+    if (busy) return;
+    setBusy(true);
+    try {
+      const photo = await cameraRef.current?.takePictureAsync({ quality: 0.8, skipProcessing: false });
+      if (!photo?.uri) return;
+      setPhotoUri(await persistPhoto(photo.uri));
+      setPhase('label');
+    } catch (e) {
+      setError('사진을 찍지 못했어요: ' + String(e));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  /** 이미 찍어둔 사진이 있을 때. 카메라를 다시 들이대는 것보다 빠르다. */
+  const pickFromLibrary = async () => {
+    if (busy) return;
+    setBusy(true);
+    try {
+      const perm = await ImagePicker.requestMediaLibraryPermissionsAsync();
+      if (!perm.granted) {
+        setError('사진 접근을 허용해야 앨범에서 고를 수 있어요.');
+        return;
+      }
+      const r = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'], quality: 0.8 });
+      if (r.canceled || !r.assets[0]?.uri) return;
+      setError(null);
+      setPhotoUri(await persistPhoto(r.assets[0].uri));
+      setPhase('label');
+    } catch (e) {
+      setError('사진을 불러오지 못했어요: ' + String(e));
+    } finally {
+      setBusy(false);
+    }
   };
 
   const save = async () => {
@@ -89,6 +123,9 @@ export default function CaptureScreen() {
   if (!permission) return <Screen><T tone="muted">카메라를 준비하는 중…</T></Screen>;
 
   if (!permission.granted) {
+    // 한 번 거부하면 requestPermission 이 아무 일도 하지 않는다. 그때 버튼만 남겨두면
+    // 캡처 탭 전체가 막힌 화면이 된다 — 앨범 경로는 카메라 권한과 무관하니 여기서도 열어 준다.
+    const blocked = !permission.canAskAgain;
     return (
       <Screen>
         <Spacer h={space.xl} />
@@ -97,7 +134,26 @@ export default function CaptureScreen() {
           <T size="caption" tone="muted" style={{ marginTop: space.sm, lineHeight: 20 }}>
             찍은 사진은 이 기기 안에만 저장돼요. 어디로도 보내지 않아요.
           </T>
-          <Button label="카메라 허용하기" onPress={requestPermission} full style={{ marginTop: space.lg }} />
+
+          {blocked ? (
+            <>
+              <T size="caption" tone="warn" style={{ marginTop: space.md, lineHeight: 20 }}>
+                전에 거부해서 앱에서는 다시 물어볼 수 없어요. 설정에서 카메라를 켜 주세요.
+              </T>
+              <Button label="설정 열기" onPress={() => void Linking.openSettings()} full style={{ marginTop: space.lg }} />
+            </>
+          ) : (
+            <Button label="카메라 허용하기" onPress={requestPermission} full style={{ marginTop: space.lg }} />
+          )}
+
+          <Spacer h={space.sm} />
+          <Button label="앨범에서 고르기" variant="secondary" onPress={pickFromLibrary} full />
+
+          {error ? (
+            <T size="caption" tone="wrong" style={{ marginTop: space.md }}>
+              {error}
+            </T>
+          ) : null}
         </Card>
       </Screen>
     );
@@ -107,16 +163,34 @@ export default function CaptureScreen() {
   if (phase === 'shoot') {
     return (
       <View style={{ flex: 1, backgroundColor: '#000' }}>
-        <CameraView ref={cameraRef} style={{ flex: 1 }} facing="back">
+        <CameraView ref={cameraRef} style={{ flex: 1 }} facing={facing}>
           {/* 촬영 가이드 오버레이 — 페이지 전체가 프레임 안에, 렌즈는 지면과 수직 */}
           <View style={{ flex: 1, padding: space.lg, justifyContent: 'space-between' }}>
+            <Row justify="space-between" style={{ paddingTop: space.xl }}>
+              <Badge label={SUBJECT_LABEL[subject]} tint={SUBJECT_COLOR[subject]} />
+              <Pressable onPress={() => setFacing(facing === 'back' ? 'front' : 'back')} hitSlop={12}>
+                <T size="caption" tone="onAccent">
+                  ⟲ 전환
+                </T>
+              </Pressable>
+            </Row>
+
             <View style={guideFrame} pointerEvents="none" />
+
             <View style={{ alignItems: 'center', paddingBottom: space.xl }}>
+              {error ? (
+                <T size="caption" tone="onAccent" center style={{ marginBottom: space.sm }}>
+                  {error}
+                </T>
+              ) : null}
               <T size="caption" tone="onAccent" center style={{ marginBottom: space.md }}>
                 페이지 전체가 사각형 안에 들어오게, 위에서 똑바로 내려다보고 찍어요.{'\n'}
                 형광펜·별표는 지우지 말고 그대로 두세요.
               </T>
-              <Button label="찍기" onPress={shoot} />
+              <Row gap={space.md}>
+                <Button label="앨범에서" variant="ghost" onPress={pickFromLibrary} />
+                <Button label="찍기" onPress={shoot} loading={busy} />
+              </Row>
             </View>
           </View>
         </CameraView>
@@ -157,9 +231,10 @@ export default function CaptureScreen() {
 
       <Spacer />
 
+      {/* 지금 공부하는 과목이 기본값이지만, 다른 과목 유인물도 여기서 바로 넣을 수 있어야 한다 */}
       <SectionTitle>어느 과목이에요?</SectionTitle>
       <Row wrap gap={space.sm}>
-        {settings.enabledSubjects.map((s) => (
+        {ALL_SUBJECTS.map((s) => (
           <Chip
             key={s}
             label={SUBJECT_LABEL[s]}

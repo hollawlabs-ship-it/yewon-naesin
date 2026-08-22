@@ -11,13 +11,15 @@
       "supportsTablet": true,
       "bundleIdentifier": "com.yewon.naesin",
       "infoPlist": {
-        "NSCameraUsageDescription": "유인물과 필기를 찍어 다음 날 문제로 만들기 위해 카메라를 사용합니다."
+        "NSCameraUsageDescription": "유인물과 필기를 찍어 다음 날 문제로 만들기 위해 카메라를 사용합니다.",
+        "NSPhotoLibraryUsageDescription": "이미 찍어둔 유인물 사진을 골라 문제로 만들기 위해 사진에 접근합니다."
       }
     },
     "android": {
       "package": "com.yewon.naesin",
       "permissions": [
-        "CAMERA"
+        "CAMERA",
+        "READ_MEDIA_IMAGES"
       ]
     },
     "plugins": [
@@ -28,8 +30,13 @@
           "cameraPermission": "유인물과 필기를 찍어 다음 날 문제로 만들기 위해 카메라를 사용합니다."
         }
       ],
-      "expo-sqlite",
-      "expo-asset"
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "이미 찍어둔 유인물 사진을 골라 문제로 만들기 위해 사진에 접근합니다."
+        }
+      ],
+      "expo-sqlite"
     ],
     "experiments": {
       "typedRoutes": true,

@@ -22,8 +22,13 @@ let sqlJs: SqlJsStatic | null = null;
 async function getSqlJs(): Promise<SqlJsStatic> {
   if (sqlJs) return sqlJs;
   // wasm 은 public/ 에서 그대로 서빙된다 (npm 스크립트가 복사해 둔다).
-  // GitHub Pages 는 /<repo>/ 하위라서 루트 절대경로('/sql-wasm.wasm')로 찾으면 404 가 난다.
-  const base = (process.env.EXPO_BASE_URL ?? '').replace(/\/$/, '');
+  //
+  // 경로가 두 가지다:
+  //   - 배포(GitHub Pages): /<repo>/ 하위라서 루트 절대경로로 찾으면 404 가 난다.
+  //   - dev 서버: baseUrl 을 무시하고 항상 루트('/')에서 public/ 을 서빙한다.
+  // EXPO_BASE_URL 은 dev 에서도 값이 들어 있어서 그대로 쓰면 dev 가 깨진다.
+  // 404 는 HTML 을 돌려주고, WebAssembly.instantiate 가 "expected magic word" 로 죽는다.
+  const base = __DEV__ ? '' : (process.env.EXPO_BASE_URL ?? '').replace(/\/$/, '');
   sqlJs = await initSqlJs({ locateFile: (f: string) => base + '/' + f });
   return sqlJs;
 }
