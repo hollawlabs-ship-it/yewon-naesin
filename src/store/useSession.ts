@@ -37,6 +37,8 @@ export interface AnswerFeedback {
   /** 사과하지 않는다. 어디가 왜 틀렸는지만 (SPEC 9) */
   explanation: string;
   cause: ErrorCause | null;
+  /** 0~1. 낮으면 화면에서 원인을 단정해 보여주지 않는다 */
+  causeConfidence: number;
   correctAnswerText: string;
 }
 
@@ -271,6 +273,7 @@ async function grade(
   const elapsedSec = Math.max(1, Math.round((Date.now() - s.itemStartedAt) / 1000));
 
   let cause: ErrorCause | null = null;
+  let causeConfidence = 0;
   let explanation = correct ? '맞았어요.' : '';
 
   if (!correct) {
@@ -290,13 +293,20 @@ async function grade(
       correctOnPlainVariant: recent.some((a) => a.correct),
     });
     cause = verdict.cause;
+    causeConfidence = verdict.confidence;
 
-    explanation = timedOut
-      ? '넘긴 문항이에요. 정답은 "' + answerText(item) + '"입니다.'
+    // 문장을 이어 붙일 때 마침표를 빠뜨리면 "적은 답: 퇴적암 발문 강조 표시를 키고…" 처럼
+    // 두 문장이 한 문장으로 읽힌다. 아이가 가장 자주 보는 화면이라 여기서 뭉개지면 안 된다.
+    const parts = timedOut
+      ? ['넘긴 문항이에요.', '정답은 "' + answerText(item) + '"입니다.']
       : chosen
-        ? findChoiceExplanation(item, chosen.id) ?? '정답은 "' + answerText(item) + '"입니다.'
-        : '정답은 "' + answerText(item) + '"입니다. ' + (typed ? '적은 답: ' + typed : '');
-    explanation += ' ' + verdict.prescription;
+        ? [findChoiceExplanation(item, chosen.id) ?? '정답은 "' + answerText(item) + '"입니다.']
+        : ['정답은 "' + answerText(item) + '"입니다.', typed ? '적은 답은 "' + typed + '"이었어요.' : ''];
+
+    explanation = [...parts, verdict.prescription]
+      .map((p) => p.trim())
+      .filter(Boolean)
+      .join(' ');
   }
 
   await recordAttempt({
@@ -326,7 +336,7 @@ async function grade(
 
   set({
     correctItemIds: correct ? [...s.correctItemIds, item.id] : s.correctItemIds,
-    feedback: { correct, explanation: explanation.trim(), cause, correctAnswerText: answerText(item) },
+    feedback: { correct, explanation: explanation.trim(), cause, causeConfidence, correctAnswerText: answerText(item) },
     stageScore: { correct: s.stageScore.correct + (correct ? 1 : 0), answered: s.stageScore.answered + 1 },
     totals: {
       correct: s.totals.correct + (correct ? 1 : 0),

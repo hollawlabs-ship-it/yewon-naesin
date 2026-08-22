@@ -10,7 +10,7 @@ import { router, useFocusEffect } from 'expo-router';
 import { color, radius, space, SUBJECT_COLOR, SUBJECT_LABEL } from '../../src/theme/tokens';
 import { Badge, Button, Card, Divider, Empty, Eyebrow, ProgressBar, Row, SectionTitle, Spacer, T } from '../../src/theme/ui';
 import { useApp } from '../../src/store/useApp';
-import { countItems, findSession } from '../../src/db/repo';
+import { countClinicItems, countItems, findSession } from '../../src/db/repo';
 import { ymd } from '../../src/engine/spacedRepetition';
 import { SUBJECT_BUDGET_SEC } from '../../src/engine/sessionBuilder';
 import type { SubjectKey } from '../../src/types';
@@ -19,19 +19,23 @@ export default function HomeScreen() {
   const { today, daysToExam, examLabel, reviewCount, capturesToday, refresh, settings } = useApp();
   const [done, setDone] = useState<Record<string, boolean>>({});
   const [bank, setBank] = useState<Record<string, number>>({});
+  const [wrong, setWrong] = useState<Record<string, number>>({});
   const [refreshing, setRefreshing] = useState(false);
 
   const load = useCallback(async () => {
     if (!today) return;
     const doneMap: Record<string, boolean> = {};
     const bankMap: Record<string, number> = {};
+    const wrongMap: Record<string, number> = {};
     for (const s of today.subjects) {
       const session = await findSession(ymd(new Date()), s);
       doneMap[s] = !!session?.completed_at;
       bankMap[s] = (await countItems(s)).total;
+      wrongMap[s] = await countClinicItems(s);
     }
     setDone(doneMap);
     setBank(bankMap);
+    setWrong(wrongMap);
   }, [today]);
 
   useEffect(() => {
@@ -110,6 +114,7 @@ export default function HomeScreen() {
               subject={s}
               done={!!done[s]}
               bankCount={bank[s] ?? 0}
+              wrongCount={wrong[s] ?? 0}
               promoted={today.promoted.includes(s)}
               clinic={today.mode === 'clinic'}
               daysToExam={daysToExam}
@@ -174,6 +179,7 @@ function SubjectCard({
   subject,
   done,
   bankCount,
+  wrongCount,
   promoted,
   clinic,
   daysToExam,
@@ -181,6 +187,7 @@ function SubjectCard({
   subject: SubjectKey;
   done: boolean;
   bankCount: number;
+  wrongCount: number;
   promoted: boolean;
   clinic: boolean;
   daysToExam: number | null;
@@ -211,7 +218,9 @@ function SubjectCard({
             {done ? <Badge label="완료" tint={color.correct} /> : null}
           </Row>
           <T size="caption" tone="muted" style={{ marginTop: space.xs }}>
-            {clinic ? '오답만 다시' : minutes + '분'} · 문제은행 {bankCount}문항
+            {clinic && wrongCount > 0
+              ? '오답 ' + wrongCount + '문항 다시'
+              : minutes + '분 · 문제은행 ' + bankCount + '문항'}
           </T>
         </View>
 

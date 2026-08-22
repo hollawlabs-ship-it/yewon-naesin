@@ -4,20 +4,20 @@
  * 오프라인 우선 (CLAUDE.md 규칙 5). 네트워크는 동기화와 야간 배치에만 쓴다.
  * 업로드 원본(사진·PDF)은 절대 여기 넣지 않는다. 경로만 저장한다 (규칙 2·9).
  */
-import * as SQLite from 'expo-sqlite';
+import { openDatabaseAsync, type SQLiteBindValue, type SQLiteDatabase } from './sqlite';
 import { SCHEMA_SQL } from './schema';
 
 const DB_NAME = 'yewon-naesin.db';
 
-let db: SQLite.SQLiteDatabase | null = null;
-let opening: Promise<SQLite.SQLiteDatabase> | null = null;
+let db: SQLiteDatabase | null = null;
+let opening: Promise<SQLiteDatabase> | null = null;
 
-export async function getDb(): Promise<SQLite.SQLiteDatabase> {
+export async function getDb(): Promise<SQLiteDatabase> {
   if (db) return db;
   if (opening) return opening;
 
   opening = (async () => {
-    const handle = await SQLite.openDatabaseAsync(DB_NAME);
+    const handle = await openDatabaseAsync(DB_NAME);
     await handle.execAsync('PRAGMA journal_mode = WAL;');
     await handle.execAsync(SCHEMA_SQL);
     await runMigrations(handle);
@@ -37,7 +37,7 @@ const MIGRATIONS: Array<{ id: string; sql: string }> = [
   // { id: '0001_add_item_note', sql: 'ALTER TABLE item ADD COLUMN note TEXT' },
 ];
 
-async function runMigrations(handle: SQLite.SQLiteDatabase) {
+async function runMigrations(handle: SQLiteDatabase) {
   await handle.execAsync(
     'CREATE TABLE IF NOT EXISTS _migration (id TEXT PRIMARY KEY, applied_at TEXT NOT NULL)',
   );
@@ -51,23 +51,23 @@ async function runMigrations(handle: SQLite.SQLiteDatabase) {
 
 /* ─────────────────── 질의 헬퍼 ─────────────────── */
 
-export async function all<T>(sql: string, params: SQLite.SQLiteBindValue[] = []): Promise<T[]> {
+export async function all<T>(sql: string, params: SQLiteBindValue[] = []): Promise<T[]> {
   const handle = await getDb();
   return handle.getAllAsync<T>(sql, params);
 }
 
-export async function one<T>(sql: string, params: SQLite.SQLiteBindValue[] = []): Promise<T | null> {
+export async function one<T>(sql: string, params: SQLiteBindValue[] = []): Promise<T | null> {
   const handle = await getDb();
   return handle.getFirstAsync<T>(sql, params);
 }
 
-export async function run(sql: string, params: SQLite.SQLiteBindValue[] = []): Promise<void> {
+export async function run(sql: string, params: SQLiteBindValue[] = []): Promise<void> {
   const handle = await getDb();
   await handle.runAsync(sql, params);
 }
 
 /** 여러 쓰기를 한 덩어리로. 중간에 실패하면 전부 되돌린다. */
-export async function tx(fn: (h: SQLite.SQLiteDatabase) => Promise<void>): Promise<void> {
+export async function tx(fn: (h: SQLiteDatabase) => Promise<void>): Promise<void> {
   const handle = await getDb();
   await handle.withTransactionAsync(async () => {
     await fn(handle);

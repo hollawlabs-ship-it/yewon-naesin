@@ -5,7 +5,7 @@
  * 선택지를 늘리지 않는다: 찍고 → 과목 확인 → 저장. 끝.
  */
 import React, { useRef, useState } from 'react';
-import { Image, View } from 'react-native';
+import { Image, Platform, View } from 'react-native';
 import { CameraView, useCameraPermissions } from 'expo-camera';
 import { router } from 'expo-router';
 import * as FileSystem from 'expo-file-system';
@@ -43,14 +43,7 @@ export default function CaptureScreen() {
   const shoot = async () => {
     const photo = await cameraRef.current?.takePictureAsync({ quality: 1, skipProcessing: false });
     if (!photo?.uri) return;
-
-    // 원본은 앱 문서 폴더에만. 서버로 올리지 않는다 (CLAUDE.md 규칙 2)
-    const dir = FileSystem.documentDirectory + 'captures/';
-    await FileSystem.makeDirectoryAsync(dir, { intermediates: true }).catch(() => {});
-    const dest = dir + Date.now() + '.jpg';
-    await FileSystem.moveAsync({ from: photo.uri, to: dest });
-
-    setPhotoUri(dest);
+    setPhotoUri(await persistPhoto(photo.uri));
     setPhase('label');
   };
 
@@ -229,6 +222,22 @@ export default function CaptureScreen() {
       <Button label="다시 찍기" variant="ghost" onPress={again} full />
     </Screen>
   );
+}
+
+/**
+ * 찍은 사진을 기기 문서 폴더로 옮긴다. 서버로 올리지 않는다 (CLAUDE.md 규칙 2).
+ *
+ * 웹에는 documentDirectory 가 없다. 웹은 화면 확인용이라 blob URL 을 그대로 쓰고,
+ * 새로고침하면 사라진다는 사실을 감추지 않는다.
+ */
+async function persistPhoto(uri: string): Promise<string> {
+  if (Platform.OS === 'web' || !FileSystem.documentDirectory) return uri;
+
+  const dir = FileSystem.documentDirectory + 'captures/';
+  await FileSystem.makeDirectoryAsync(dir, { intermediates: true }).catch(() => {});
+  const dest = dir + Date.now() + '.jpg';
+  await FileSystem.moveAsync({ from: uri, to: dest });
+  return dest;
 }
 
 const guideFrame = {

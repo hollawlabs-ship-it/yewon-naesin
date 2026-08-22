@@ -7,7 +7,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Animated, Pressable, ScrollView, View } from 'react-native';
 import { router, useLocalSearchParams, useNavigation } from 'expo-router';
-import * as Haptics from 'expo-haptics';
+import { gradeFeedback, tapFeedback } from '../../src/haptics';
 import {
   CAUSE_LABEL,
   color,
@@ -162,7 +162,7 @@ export default function SessionScreen() {
           answerId={item.answer}
           locked={!!s.feedback}
           onPick={(id) => {
-            void Haptics.selectionAsync();
+            tapFeedback();
             void s.submitChoice(id);
           }}
         />
@@ -183,7 +183,8 @@ export default function SessionScreen() {
         <Feedback
           correct={s.feedback.correct}
           explanation={s.feedback.explanation}
-          cause={s.feedback.cause}
+          /* 신호가 약한 추정을 단정해서 보여주지 않는다 (SPEC 5) */
+          cause={s.feedback.causeConfidence >= 0.6 ? s.feedback.cause : null}
           onNext={() => {
             setTyped('');
             s.next();
@@ -312,9 +313,7 @@ function Feedback({
   const rotate = useRef(new Animated.Value(0)).current;
 
   useEffect(() => {
-    void Haptics.notificationAsync(
-      correct ? Haptics.NotificationFeedbackType.Success : Haptics.NotificationFeedbackType.Warning,
-    );
+    gradeFeedback(correct);
     Animated.parallel([
       Animated.spring(scale, { toValue: 1, useNativeDriver: true, friction: 5, tension: 90 }),
       Animated.timing(rotate, { toValue: 1, duration: motion.stamp, useNativeDriver: true }),

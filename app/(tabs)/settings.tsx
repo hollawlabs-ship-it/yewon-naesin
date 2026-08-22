@@ -7,12 +7,13 @@
  * 그리고 부모 리포트가 나간다는 사실을 여기에 상시 표시한다 (규칙 8).
  */
 import React, { useCallback, useEffect, useState } from 'react';
-import { Alert, Switch, View } from 'react-native';
+import { Switch, View } from 'react-native';
 import { router } from 'expo-router';
 import { color, space, SUBJECT_COLOR, SUBJECT_LABEL } from '../../src/theme/tokens';
 import { Badge, Button, Card, Chip, Divider, Eyebrow, Field, Row, Screen, SectionTitle, Spacer, T } from '../../src/theme/ui';
 import { useApp } from '../../src/store/useApp';
-import { clearApiKey, getApiKey, maskKey, setApiKey } from '../../src/secure';
+import { confirmDestructive, notify } from '../../src/confirm';
+import { clearApiKey, getApiKey, maskKey, secureStorageAvailable, setApiKey, WEB_NOTICE } from '../../src/secure';
 import { deleteExam, nextExam, upsertExam } from '../../src/db/repo';
 import { resetLearningData } from '../../src/db/client';
 import { clearSeed } from '../../src/data/seed';
@@ -49,7 +50,7 @@ export default function SettingsScreen() {
 
   const saveExam = async () => {
     if (!/^\d{4}-\d{2}-\d{2}$/.test(examDate)) {
-      Alert.alert('날짜 형식', '2026-06-24 처럼 적어 주세요.');
+      notify('날짜 형식', '2026-06-24 처럼 적어 주세요.');
       return;
     }
     await upsertExam({ id: examId ?? undefined, kind: examKind, term: examDate.slice(0, 4) + '-1', date: examDate });
@@ -157,7 +158,11 @@ export default function SettingsScreen() {
             <T size="caption" tone="muted" style={{ marginBottom: space.md }}>
               Anthropic API 키가 필요해요. 키는 이 기기의 보안 저장소에만 들어가요.
             </T>
-            {key ? (
+            {!secureStorageAvailable ? (
+              <T size="caption" tone="warn">
+                {WEB_NOTICE}
+              </T>
+            ) : key ? (
               <Row justify="space-between">
                 <T size="caption">{maskKey(key)}</T>
                 <Button
@@ -245,17 +250,15 @@ export default function SettingsScreen() {
           label="예시 데이터 지우기"
           variant="ghost"
           onPress={() =>
-            Alert.alert('예시 데이터 지우기', '첫 실행 때 넣은 과학 예시 문장과 문항을 지울까요? 직접 찍은 자료는 그대로 남아요.', [
-              { text: '취소', style: 'cancel' },
-              {
-                text: '지우기',
-                style: 'destructive',
-                onPress: async () => {
-                  await clearSeed();
-                  await refresh();
-                },
+            confirmDestructive({
+              title: '예시 데이터 지우기',
+              message: '첫 실행 때 넣은 과학 예시 문장과 문항을 지울까요? 직접 찍은 자료는 그대로 남아요.',
+              confirmLabel: '지우기',
+              onConfirm: async () => {
+                await clearSeed();
+                await refresh();
               },
-            ])
+            })
           }
           full
         />
@@ -265,17 +268,15 @@ export default function SettingsScreen() {
           label="학습 기록 전부 지우기"
           variant="danger"
           onPress={() =>
-            Alert.alert('학습 기록 지우기', '푼 기록, 숙달도, 리포트가 모두 지워져요. 되돌릴 수 없어요.', [
-              { text: '취소', style: 'cancel' },
-              {
-                text: '지우기',
-                style: 'destructive',
-                onPress: async () => {
-                  await resetLearningData();
-                  await refresh();
-                },
+            confirmDestructive({
+              title: '학습 기록 지우기',
+              message: '푼 기록, 숙달도, 리포트가 모두 지워져요. 되돌릴 수 없어요.',
+              confirmLabel: '지우기',
+              onConfirm: async () => {
+                await resetLearningData();
+                await refresh();
               },
-            ])
+            })
           }
           full
         />

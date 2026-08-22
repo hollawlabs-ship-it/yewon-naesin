@@ -20,7 +20,7 @@ import { color, font, radius, shadow, space, weight } from './tokens';
 
 /* ─────────────────────────── 텍스트 ─────────────────────────── */
 
-type TextTone = 'default' | 'muted' | 'faint' | 'accent' | 'correct' | 'wrong' | 'onAccent';
+type TextTone = 'default' | 'muted' | 'faint' | 'accent' | 'correct' | 'wrong' | 'warn' | 'onAccent';
 type TextSize = keyof typeof font;
 
 const TONE: Record<TextTone, string> = {
@@ -30,6 +30,7 @@ const TONE: Record<TextTone, string> = {
   accent: color.accent,
   correct: color.correct,
   wrong: color.wrong,
+  warn: color.warn,
   onAccent: color.onAccent,
 };
 

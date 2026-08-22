@@ -19,6 +19,9 @@ import type { ErrorCause, SubjectKey } from '../../src/types';
 
 const ALL: SubjectKey[] = ['korean', 'math', 'english', 'social', 'science'];
 
+/** 이 아래로는 비율을 말하지 않는다. 1건을 100%라고 하면 숫자가 거짓이 된다. */
+const CAUSE_MIN_SAMPLES = 5;
+
 export default function AnalysisScreen() {
   const { settings } = useApp();
   const [weekAttempts, setWeekAttempts] = useState<{ total: number; correct: number; causes: ErrorCause[] }>({
@@ -81,6 +84,8 @@ export default function AnalysisScreen() {
 
   const mix = causeMix(weekAttempts.causes);
   const rate = weekAttempts.total ? Math.round((weekAttempts.correct / weekAttempts.total) * 100) : 0;
+  const wrongTotal = weekAttempts.causes.length;
+  const enoughCauseSamples = wrongTotal >= CAUSE_MIN_SAMPLES;
 
   const subjectScores = settings.enabledSubjects.map((s) => {
     const rows = mastery.filter((m) => m.subject === s);
@@ -140,7 +145,9 @@ export default function AnalysisScreen() {
                   <Row justify="space-between" style={{ marginBottom: space.xs }}>
                     <T size="caption">{CAUSE_LABEL[c.cause]}</T>
                     <T size="caption" tone="muted">
-                      {Math.round(c.ratio * 100)}% · {c.count}건
+                      {/* 표본이 적으면 비율이 거짓말을 한다. 1건을 100%라고 말하지 않는다 */}
+                      {enoughCauseSamples ? Math.round(c.ratio * 100) + '% · ' : ''}
+                      {c.count}건
                     </T>
                   </Row>
                   <ProgressBar value={c.ratio} tint={CAUSE_TINT[c.cause]} />
@@ -149,6 +156,10 @@ export default function AnalysisScreen() {
             {mix.every((c) => c.count === 0) ? (
               <T size="caption" tone="muted">
                 이번 주에 틀린 문항이 없어요.
+              </T>
+            ) : !enoughCauseSamples ? (
+              <T size="micro" tone="faint" style={{ marginTop: space.md }}>
+                틀린 문항이 {wrongTotal}건뿐이라 비율은 아직 참고치예요. {CAUSE_MIN_SAMPLES}건쯤 쌓이면 추이가 보여요.
               </T>
             ) : null}
           </Card>
@@ -167,19 +178,36 @@ export default function AnalysisScreen() {
           </T>
         </Card>
       ) : (
-        <Card style={{ alignItems: 'center' }}>
-          <Radar values={subjectScores} />
-          <Spacer h={space.md} />
-          <Row wrap gap={space.md} justify="center">
-            {subjectScores.map((v) => (
-              <Row key={v.subject} gap={space.xs}>
-                <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: SUBJECT_COLOR[v.subject] }} />
-                <T size="micro" tone="muted">
-                  {SUBJECT_LABEL[v.subject]} {v.score}
-                </T>
+        <Card style={subjectScores.length > 2 ? { alignItems: 'center' } : undefined}>
+          {/* 과목이 한둘이면 5각 레이더는 형태가 안 나온다. v0.1은 과학 하나라 이게 첫 화면이다. */}
+          {subjectScores.length > 2 ? (
+            <>
+              <Radar values={subjectScores} />
+              <Spacer h={space.md} />
+              <Row wrap gap={space.md} justify="center">
+                {subjectScores.map((v) => (
+                  <Row key={v.subject} gap={space.xs}>
+                    <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: SUBJECT_COLOR[v.subject] }} />
+                    <T size="micro" tone="muted">
+                      {SUBJECT_LABEL[v.subject]} {v.score}
+                    </T>
+                  </Row>
+                ))}
               </Row>
-            ))}
-          </Row>
+            </>
+          ) : (
+            subjectScores.map((v, i) => (
+              <View key={v.subject} style={{ marginTop: i ? space.lg : 0 }}>
+                <Row justify="space-between" style={{ marginBottom: space.xs }}>
+                  <T size="caption">{SUBJECT_LABEL[v.subject]}</T>
+                  <T size="caption" tone="muted">
+                    {v.score}점
+                  </T>
+                </Row>
+                <ProgressBar value={v.score / 100} tint={SUBJECT_COLOR[v.subject]} />
+              </View>
+            ))
+          )}
         </Card>
       )}
 

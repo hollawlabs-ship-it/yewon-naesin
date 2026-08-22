@@ -215,8 +215,15 @@ export function buildSession(input: BuildInput): BuiltSession {
   pool = pool.filter((i) => i.subject !== 'math' || i.verified);
 
   if (input.clinicOnly) {
-    pool = pool.filter((i) => i.reviewStage === 0 && i.nextDue !== null);
-    notes.push('오답 클리닉: 틀린 이력이 있는 문항만 사용합니다.');
+    const wrong = pool.filter((i) => i.reviewStage === 0 && i.nextDue !== null);
+    if (wrong.length) {
+      pool = wrong;
+      notes.push('오답 클리닉: 틀린 이력이 있는 문항만 사용합니다.');
+    } else {
+      // 틀린 게 없는데 클리닉이라고 빈 세션을 주면 안 된다.
+      // 개념카드만 덩그러니 나오거나 "풀 문제가 없어요"로 막히면 그날 앱을 닫는다.
+      notes.push('틀린 문항이 없어서 평소 세션으로 돌립니다.');
+    }
   }
 
   const formatBonus = buildFormatBonus(pool, input.formatTarget);

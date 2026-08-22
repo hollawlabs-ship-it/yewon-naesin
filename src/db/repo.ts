@@ -314,6 +314,15 @@ export async function getItems(ids: string[]): Promise<Item[]> {
   return ids.map((id) => byId.get(id)).filter((i): i is Item => !!i); // 계획 순서를 지킨다
 }
 
+/** 오답 클리닉 대상 수 — 틀린 이력이 있고 아직 1단계로 되돌아가 있는 문항 */
+export const countClinicItems = async (subject: SubjectKey): Promise<number> => {
+  const row = await one<{ n: number }>(
+    'SELECT COUNT(*) AS n FROM item WHERE subject = ? AND review_stage = 0 AND next_due IS NOT NULL',
+    [subject],
+  );
+  return row?.n ?? 0;
+};
+
 export async function countItems(subject: SubjectKey): Promise<{ total: number; byFormat: Record<string, number> }> {
   const rows = await all<{ format: ItemFormat; n: number }>(
     'SELECT format, COUNT(*) AS n FROM item WHERE subject = ? GROUP BY format',

@@ -138,7 +138,10 @@ async function seedConceptsAndItems() {
       'science',
       'textbook',
       '(시드 데이터 — 원본 파일 없음)',
-      nowIso(),
+      // 오늘 날짜로 넣으면 홈의 "오늘 찍은 자료"가 1장으로 뜬다.
+      // 아이는 아무것도 안 찍었는데 찍은 것처럼 보이면 그 숫자를 믿지 않게 된다.
+      // 시드는 교과서 기반 자료지 오늘의 캡처가 아니므로 과거 날짜로 넣는다.
+      nowIso(new Date(Date.now() - 30 * 86400000)),
       SCIENCE_UNITS.flatMap((u) => u.concepts).join('\n'),
       1,
       '[]',

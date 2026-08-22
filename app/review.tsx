@@ -109,7 +109,8 @@ export default function ReviewScreen() {
 
       <Spacer h={space.md} />
 
-      {current.localUri.startsWith('file') ? (
+      {/* 웹에서는 blob: URL 이 들어온다 */}
+      {/^(file|blob|http)/.test(current.localUri) ? (
         <Image
           source={{ uri: current.localUri }}
           style={{ width: '100%', height: 220, borderRadius: 14 }}

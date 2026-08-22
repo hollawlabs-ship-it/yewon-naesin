@@ -7,7 +7,7 @@
     "start": "expo start",
     "android": "expo start --android",
     "ios": "expo start --ios",
-    "web": "expo start --web",
+    "web": "node scripts/copy-sql-wasm.mjs && expo start --web",
     "typecheck": "tsc --noEmit",
     "sync:schema": "node scripts/sync-schema.mjs",
     "check:engine": "tsx scripts/engine-check.ts",
@@ -16,10 +16,12 @@
     "check": "npm run typecheck && npm run check:engine && npm run check:db && npm run check:sql && npm run check:math",
     "check:sql": "python scripts/sql-check.py",
     "check:db": "tsx --tsconfig scripts/tsconfig.integration.json scripts/integration-check.ts",
-    "check:all": "npm run check && npm run check:bundle"
+    "check:all": "npm run check && npm run check:bundle",
+    "web:wasm": "node scripts/copy-sql-wasm.mjs"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^0.120.0",
+    "@expo/metro-runtime": "~4.0.1",
     "expo": "~52.0.0",
     "expo-asset": "~11.0.5",
     "expo-camera": "~16.0.0",
@@ -33,16 +35,20 @@
     "expo-sqlite": "~15.1.4",
     "expo-status-bar": "~2.0.0",
     "react": "18.3.1",
+    "react-dom": "18.3.1",
     "react-native": "0.76.9",
     "react-native-gesture-handler": "~2.20.2",
     "react-native-reanimated": "~3.16.1",
     "react-native-safe-area-context": "4.12.0",
     "react-native-screens": "~4.4.0",
     "react-native-svg": "15.8.0",
+    "react-native-web": "~0.19.13",
+    "sql.js": "^1.14.2",
     "zustand": "^5.0.2"
   },
   "devDependencies": {
     "@types/react": "~18.3.12",
+    "@types/sql.js": "^1.4.11",
     "tsx": "^4.23.12",
     "typescript": "~5.3.3"
   },
