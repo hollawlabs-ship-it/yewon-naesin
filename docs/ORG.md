@@ -35,7 +35,8 @@
 | `src/data/curriculum/science.ts` | teacher-science |
 | `src/data/curriculum/types.ts`, `index.ts` | 교무부장 (공용 계약) |
 | `src/data/seed.ts` | 교무부장 (공용 드라이버) |
-| `src/engine/**` | 학생부 |
+| `src/engine/blanks.ts`, `distractors.ts` | 교무부장 (문항 생성 규칙) |
+| `src/engine/**` (위 둘 제외) | 학생부 |
 | `app/(tabs)/analysis.tsx` | 학생부 |
 | `app/**` (analysis 제외) | 행정실 |
 | `src/theme/**` | 행정실 |
@@ -44,6 +45,11 @@
 | `docs/SPEC.md`, `docs/TASKS.md`, `CLAUDE.md` | 사람 (에이전트는 제안만) |
 
 **소유하지 않은 파일은 읽기만 한다.** 고쳐야 할 것이 있으면 고치지 말고 담당 부서에 넘긴다.
+
+`blanks.ts`·`distractors.ts` 가 `src/engine/` 에 있는데도 교무부 소유인 이유: 이 둘은
+"아이가 어떻게 하고 있는가"가 아니라 **"문제를 어떻게 만드는가"**다. 어느 문장에 빈칸을
+뚫을지, 오답을 어떤 규칙으로 훼손할지는 과목 지식이 있어야 판단할 수 있다.
+폴더가 아니라 **판단에 필요한 지식**으로 가른다.
 
 ## 왜 이렇게 나눴나
 

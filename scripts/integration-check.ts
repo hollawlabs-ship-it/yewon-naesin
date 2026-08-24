@@ -144,6 +144,33 @@ async function main() {
     }
   });
 
+  await test('검증 안 된 수학 문항은 세션에 나오지 않는다 (규칙 3)', async () => {
+    const pool = await itemPool('math');
+    if (pool.length === 0) return; // 수학 교육과정이 아직 비어 있다
+
+    // 관문은 DB 적재가 아니라 세션 조립에 있다. 미검증 문항은 적재되되 후보에서 빠진다.
+    // 이 테스트가 막으려는 것은 그 관문이 **조용히 열리는** 것이다.
+    const session = buildSession({
+      date: new Date(),
+      subject: 'math',
+      items: pool,
+      conceptCards: await conceptCardPool('math'),
+      speedFactor: 1,
+    });
+
+    const byId = new Map(pool.map((i) => [i.id, i]));
+    for (const stage of session.stages) {
+      for (const id of stage.itemIds) {
+        const item = byId.get(id);
+        assert.ok(item?.verified, '검증 안 된 수학 문항이 세션에 들어갔다: ' + id);
+      }
+    }
+
+    // 반대 방향도 본다 — 관문을 너무 조여 수학 세션이 통째로 비면 그것도 고장이다.
+    const total = session.stages.reduce((n, s) => n + s.itemIds.length, 0);
+    assert.ok(total > 0, '수학 세션이 비었다 — 관문이 너무 조였거나 검증을 통과한 문항이 없다');
+  });
+
   await test('unit path 가 JSON 왕복을 견딘다', async () => {
     const units = await listUnits('science');
     const path = JSON.parse(units[0].path) as string[];

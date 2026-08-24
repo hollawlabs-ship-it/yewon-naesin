@@ -29,6 +29,12 @@ import sys
 from dataclasses import dataclass, field, asdict
 from typing import Any, Iterable
 
+# 윈도우 기본 콘솔(cp949)에서 한글·기호 출력에 UnicodeEncodeError 가 나면
+# 검증은 끝났는데 exit 1 로 죽는다. 검증 결과와 무관한 실패라 여기서 막는다.
+for _s in (sys.stdout, sys.stderr):
+    if hasattr(_s, "reconfigure"):
+        _s.reconfigure(encoding="utf-8", errors="replace")
+
 try:
     import sympy as sp
 except ImportError:  # pragma: no cover

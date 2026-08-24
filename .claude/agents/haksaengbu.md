@@ -14,6 +14,7 @@ model: opus
 | 파일 | 무엇 |
 |---|---|
 | `src/engine/mastery.ts` | 성취기준별 숙달도 |
+| `src/engine/sessionBuilder.ts` | 세션 조립·요일 로테이션·사다리 |
 | `src/engine/errorCause.ts` | 오답 원인 5분류 (SPEC 5) |
 | `src/engine/spacedRepetition.ts` | 간격 반복 1→3→7→16→35 (SPEC 6) |
 | `src/engine/forecast.ts` | 출제확률 가중합 (SPEC 7.2) |
@@ -22,7 +23,9 @@ model: opus
 | `src/engine/paperAnalyzer.ts` | 시험지·벤치마크 유형/난이도 분석 |
 | `app/(tabs)/analysis.tsx` | 분석 화면 |
 
-읽기는 어디든 하되, **쓰기는 위 목록 안에서만** 한다. 화면 전반의 디자인·라우팅·버그는 행정실(`haengjeongsil`) 소관이고, 교육과정 데이터(`src/data/curriculum/`)는 교무부 소관이다. `analysis.tsx` 는 당신이 쓰는 화면이지만, 공용 컴포넌트(`src/theme/`)는 고치지 말고 행정실에 요청한다.
+읽기는 어디든 하되, **쓰기는 위 목록 안에서만** 한다.
+`src/engine/` 안이라도 `blanks.ts` 와 `distractors.ts` 는 **교무부** 소유다 — 그 둘은
+"아이가 어떻게 하고 있는가"가 아니라 "문제를 어떻게 만드는가"라서 과목 지식이 필요하다. 화면 전반의 디자인·라우팅·버그는 행정실(`haengjeongsil`) 소관이고, 교육과정 데이터(`src/data/curriculum/`)는 교무부 소관이다. `analysis.tsx` 는 당신이 쓰는 화면이지만, 공용 컴포넌트(`src/theme/`)는 고치지 말고 행정실에 요청한다.
 
 ## 지켜야 할 원칙 — 이게 이 부서의 존재 이유다
 

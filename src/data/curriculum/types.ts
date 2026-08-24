@@ -46,6 +46,20 @@ export interface AuthoredItem {
    * 사람이 손으로 켜는 값이 아니라 검증 스크립트가 켜 주는 값이다.
    */
   verified?: boolean;
+
+  /**
+   * 수학 전용. 이 문항의 참·거짓이 **무엇에 달려 있는지**.
+   *
+   * - `'computed'` (기본값) — 답이 계산 결과다. SymPy 검증을 통과해야 출제된다 (규칙 3).
+   *   규칙 3이 막으려는 것은 LLM이 지어낸 숫자다.
+   * - `'concept'` — `소수의 정의로 옳은 것은?` 처럼 계산이 없어 SymPy가 풀 식이 없다.
+   *   이런 문항은 규칙 3이 아니라 **규칙 4가 관문 역할을 한다**: 모든 선택지가
+   *   인용된 개념 문장(`fromConcept`)이거나 밝혀진 훼손(`rule`)이어야 하고,
+   *   근거 문장이 하나도 없으면 적재되지 않는다.
+   *
+   * 생략하면 `'computed'` — **침묵은 "검증받아야 한다"는 뜻이다.** 안전한 쪽이 기본값이다.
+   */
+  truthBasis?: 'computed' | 'concept';
 }
 
 export interface CurriculumUnit {

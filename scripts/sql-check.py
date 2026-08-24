@@ -16,6 +16,12 @@ import sqlite3
 import sys
 from pathlib import Path
 
+# 출력이 전부 한글이다. 윈도우 기본 콘솔(cp949)에서는 '—' 하나에 UnicodeEncodeError 가
+# 나면서 검사는 통과했는데 exit 1 로 죽는다. 검사 결과와 무관한 실패라 여기서 막는다.
+for _s in (sys.stdout, sys.stderr):
+    if hasattr(_s, "reconfigure"):
+        _s.reconfigure(encoding="utf-8", errors="replace")
+
 ROOT = Path(__file__).resolve().parent.parent
 SOURCES = ["src/db/repo.ts", "src/db/client.ts", "src/data/seed.ts"]
 

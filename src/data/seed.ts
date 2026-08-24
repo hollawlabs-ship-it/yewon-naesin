@@ -156,11 +156,33 @@ function buildAuthored(c: SubjectCurriculum, captureId: string, conceptText: str
       curriculumVer: c.curriculumVer,
       // 수학은 verify_variant.py 를 통과한 문항만 출제된다 (규칙 3).
       // 나머지 과목은 계산 검증 대상이 아니므로 통과로 본다.
-      verified: c.subject === 'math' ? a.verified === true : true,
+      verified: c.subject === 'math' ? mathGatePassed(a) : true,
     });
   }
 
   return out;
+}
+
+/**
+ * 수학 문항이 출제될 자격이 있는가 (CLAUDE.md 규칙 3).
+ *
+ * 규칙 3이 막으려는 것은 **LLM이 지어낸 숫자**다. 그래서 계산 문항은 SymPy 관문을 지나야 한다.
+ *
+ * 그런데 `소수의 정의로 옳은 것은?` 같은 문항은 SymPy가 풀 식이 없어 영원히 검증되지 않고,
+ * 관문을 계산 여부와 무관하게 걸어 두면 수학 개념 문항이 통째로 사라진다.
+ * 그건 규칙이 의도한 결과가 아니다 — 다른 과목의 같은 문항은 규칙 4가 지키고 있다.
+ *
+ * 그래서 개념 문항은 규칙 4를 관문으로 쓴다: 모든 선택지가 인용된 문장이거나
+ * 밝혀진 훼손이어야 하고, 근거 문장이 하나도 없으면 통과시키지 않는다.
+ * `truthBasis` 를 안 적으면 계산 문항으로 본다 — 침묵은 "검증받아야 한다"는 뜻이다.
+ */
+function mathGatePassed(a: AuthoredItem): boolean {
+  if (a.truthBasis !== 'concept') return a.verified === true;
+  if (!a.choices?.length) return false; // 계산도 근거도 없으면 통과시킬 방법이 없다
+
+  const everyChoiceAccountedFor = a.choices.every((c) => c.fromConcept || c.rule);
+  const hasCitedTruth = a.choices.some((c) => c.fromConcept);
+  return everyChoiceAccountedFor && hasCitedTruth;
 }
 
 /** 근거가 하나라도 끊기면 null — 그 문항은 만들지 않는다 */
