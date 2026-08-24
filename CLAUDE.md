@@ -2,6 +2,7 @@
 
 > Claude Code가 이 저장소에서 작업할 때 매번 읽는 파일입니다.
 > 새 세션을 시작하면 이 파일 → `docs/SPEC.md` → `docs/TASKS.md` 순으로 읽고 시작하세요.
+> 일을 부서로 나눠 병렬로 돌릴 때는 `docs/ORG.md`(파일 소유권)를 먼저 봅니다.
 
 ## 이 앱이 뭔가
 
@@ -56,7 +57,8 @@ yewon-naesin/
 ├── docs/
 │   ├── SPEC.md                ← 기능 명세 (구현 기준)
 │   ├── TASKS.md               ← 단계별 작업 티켓
-│   └── BENCHMARK-SOURCES.md   ← 동일 교과서 기출 확보 경로
+│   ├── BENCHMARK-SOURCES.md   ← 동일 교과서 기출 확보 경로
+│   └── ORG.md                 ← 부서·파일 소유권 (병렬 작업 규칙)
 ├── db/
 │   └── schema.sql             ← 테이블 정의 (스키마의 유일한 원본)
 ├── scripts/
@@ -85,7 +87,9 @@ yewon-naesin/
     │   ├── text.ts            ← 문장 분리·용어 추출·강조 점수
     │   └── pipeline.ts        ← 캡처 → 개념카드 → 문항 (SPEC 8)
     ├── store/                 ← Zustand (useApp · useSession)
-    ├── data/seed.ts           ← 첫 실행 과학 예시 데이터
+    ├── data/
+    │   ├── seed.ts            ← 첫 실행 시드 (과목 무관 드라이버)
+    │   └── curriculum/        ← 과목별 단원·개념·문항. 과목당 1파일 = 병렬 소유 단위
     └── engine/
         ├── sessionBuilder.ts  ← 타임박스 세션 조립 + 요일 로테이션 + 사다리
         ├── blanks.ts          ← 괄호 넣기 빈칸 선정 (SPEC 3.1)
@@ -101,6 +105,7 @@ yewon-naesin/
 ## 작업 방식
 
 - 한 번에 한 티켓(`docs/TASKS.md`)만 처리한다. 티켓을 넘어서는 리팩터링은 하지 않는다.
+- 여러 갈래를 동시에 진행할 때는 `docs/ORG.md`의 부서로 나눠 병렬로 돌린다. 소유하지 않은 파일은 고치지 않고 담당 부서에 넘긴다.
 - 새 화면을 만들 때는 `src/theme/tokens.ts`의 값만 쓴다. 하드코딩된 hex, 임의의 padding 값 금지.
 - 새 문항 유형·오답 규칙을 추가하면 `docs/SPEC.md`의 해당 표를 같이 수정한다.
 - 커밋 메시지는 `[v0.1] 캡처 화면 카메라 권한 처리` 형식.

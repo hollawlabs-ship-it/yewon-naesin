@@ -1,42 +1,97 @@
 /**
- * 공통 문제은행 — 과학 (중1)
+ * 교육과정 — 과학 (중1)
  *
- * ⚠ 여기 있는 문항은 **직접 작성한 것**이다. 교과서나 기출을 복제하지 않았다.
+ * 담당: 과학 담당 선생님 (교무부). 이 파일의 소유자는 한 명이다.
+ *
+ * ⚠ 여기 있는 문장과 문항은 **직접 작성한 것**이다. 교과서나 기출을 복제하지 않았다.
  *   표준 교육과정이 다루는 개념(지권의 구조, 보일 법칙 …)은 저작물이 아니라 사실이고,
  *   발문·선택지·수치는 전부 새로 썼다 (CLAUDE.md 규칙 2, SPEC 4의 "변형" 정신).
  *
  * ⚠ 앱 코드는 여전히 어디서도 크롤링하지 않는다 (규칙 1).
- *   이 파일은 정적 데이터이고, 사용자가 받아 올린 자료가 여기에 더해진다.
+ *   이 파일은 정적 데이터이고, 사용자가 찍어 올린 자료가 여기에 더해진다.
  *
- * 규칙 4: 4지선다의 참 진술은 근거가 있어야 한다. `fromConcept` 로 개념 문장을 지목하면
- * 시드가 그 문장의 실제 위치를 찾아 sourceSpan 을 채운다. 못 찾으면 문항을 만들지 않는다.
+ * ⚠ standard_code 는 자리표시자다. NCIC에서 실제 코드를 받아 교체할 것.
+ *   교체 전까지 숙달도·출제확률은 단원 단위로만 의미가 있다.
  */
-import type { DistractorRule, ItemFormat } from '../types';
+import type { AuthoredItem, CurriculumUnit, SubjectCurriculum } from './types';
 
-export interface AuthoredChoice {
-  text: string;
-  /** 참 진술이면 근거가 되는 개념 문장(정확히 일치해야 한다) */
-  fromConcept?: string;
-  /** 오답이면 어떤 규칙으로 훼손했는지 (SPEC 3.2) */
-  rule?: DistractorRule;
-}
+/* ─────────────────── 단원과 개념 ─────────────────── */
 
-export interface AuthoredItem {
-  unitOrder: number;
-  difficulty: 'applied' | 'advanced';
-  format: ItemFormat;
-  stem: string;
-  /** mc_* 전용. 정답은 answerIndex 로 지목한다 */
-  choices?: AuthoredChoice[];
-  answerIndex?: number;
-  /** short/step 전용 */
-  answer?: string;
-  solutionSteps: string[];
-  targetTimeSec: number;
-  skillTags: string[];
-}
+const UNITS: CurriculumUnit[] = [
+  {
+    path: ['I. 지권의 변화', '1. 지구계와 지권의 층상 구조'],
+    standardCode: '9과-지권-01',
+    order: 1,
+    concepts: [
+      '지구계는 지권, 수권, 기권, 생물권, 외권의 다섯 권역으로 이루어져 있다.',
+      '지권은 지각, 맨틀, 외핵, 내핵의 네 층으로 구분되며 맨틀이 전체 부피의 약 80퍼센트를 차지한다.',
+      '외핵은 액체 상태이고 내핵은 고체 상태이다.',
+    ],
+  },
+  {
+    path: ['I. 지권의 변화', '2. 암석과 광물'],
+    standardCode: '9과-지권-02',
+    order: 2,
+    concepts: [
+      '마그마가 식어서 굳어진 암석을 화성암이라고 한다.',
+      '화성암은 마그마가 식는 속도에 따라 결정의 크기가 달라지며, 천천히 식으면 결정이 크게 자란다.',
+      '퇴적물이 굳어져 만들어진 암석을 퇴적암이라고 하며, 층리와 화석이 나타나는 것이 특징이다.',
+      '높은 열과 압력을 받아 성질이 변한 암석을 변성암이라고 한다.',
+    ],
+  },
+  {
+    path: ['I. 지권의 변화', '3. 풍화와 토양'],
+    standardCode: '9과-지권-03',
+    order: 3,
+    concepts: [
+      '암석이 잘게 부서지거나 성분이 변하는 현상을 풍화라고 한다.',
+      '기온이 낮은 지역에서는 물이 얼면서 부피가 커지기 때문에 암석이 부서지는 물리적 풍화가 활발하다.',
+    ],
+  },
+  {
+    path: ['II. 여러 가지 힘', '1. 중력과 탄성력'],
+    standardCode: '9과-힘-01',
+    order: 4,
+    concepts: [
+      '지구가 물체를 끌어당기는 힘을 중력이라고 하며, 그 크기는 물체의 질량에 비례한다.',
+      '질량은 장소가 달라져도 변하지 않지만 무게는 중력의 크기에 따라 달라진다.',
+      '달에서의 중력은 지구의 약 6분의 1이므로 같은 물체의 무게도 6분의 1이 된다.',
+      '변형된 물체가 원래 모양으로 돌아가려는 힘을 탄성력이라고 한다.',
+    ],
+  },
+  {
+    path: ['II. 여러 가지 힘', '2. 마찰력과 부력'],
+    standardCode: '9과-힘-02',
+    order: 5,
+    concepts: [
+      '두 물체가 닿은 면에서 운동을 방해하는 힘을 마찰력이라고 한다.',
+      '마찰력의 크기는 접촉면이 거칠수록 커지고 물체를 누르는 힘이 클수록 커진다.',
+      '액체나 기체가 물체를 밀어 올리는 힘을 부력이라고 하며, 물체가 밀어낸 액체의 무게와 같다.',
+    ],
+  },
+  {
+    path: ['III. 기체의 성질', '1. 입자의 운동'],
+    standardCode: '9과-기체-01',
+    order: 6,
+    concepts: [
+      '기체 입자는 스스로 끊임없이 모든 방향으로 움직이며, 이를 확산이라고 한다.',
+      '온도가 높아지면 입자의 운동이 활발해지기 때문에 확산이 빠르게 일어난다.',
+    ],
+  },
+  {
+    path: ['III. 기체의 성질', '2. 압력과 부피'],
+    standardCode: '9과-기체-02',
+    order: 7,
+    concepts: [
+      '온도가 일정할 때 기체의 부피는 압력에 반비례하며, 이를 보일 법칙이라고 한다.',
+      '압력이 일정할 때 기체의 부피는 온도가 높아질수록 커지며, 이를 샤를 법칙이라고 한다.',
+    ],
+  },
+];
 
-export const SCIENCE_APPLIED_ADVANCED: AuthoredItem[] = [
+/* ─────────────────── 응용·심화 문항 ─────────────────── */
+
+const AUTHORED: AuthoredItem[] = [
   /* ── I-1. 지구계와 지권의 층상 구조 ── */
   {
     unitOrder: 1,
@@ -315,3 +370,13 @@ export const SCIENCE_APPLIED_ADVANCED: AuthoredItem[] = [
     skillTags: ['보일 법칙', '대기압', '서술형'],
   },
 ];
+
+const SCIENCE: SubjectCurriculum = {
+  subject: 'science',
+  weeklyHours: 3,
+  curriculumVer: '2022개정',
+  units: UNITS,
+  authored: AUTHORED,
+};
+
+export default SCIENCE;
