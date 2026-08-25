@@ -21,6 +21,8 @@ import { diffDays, ymd } from '../engine/spacedRepetition';
 import type { ProviderId } from '../ocr';
 import '../ocr/manual';
 import '../ocr/claudeVision';
+// 문항 생성기 자기 등록 (ai/registry.ts). 이 import 가 없으면 응용·심화가 안 만들어진다.
+import '../ai/generateItems';
 import { seedIfEmpty } from '../data/seed';
 
 export interface AppSettings {

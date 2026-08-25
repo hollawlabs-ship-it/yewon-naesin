@@ -413,3 +413,31 @@ export function gradeBlank(input: string, answer: string): boolean {
 }
 
 const clamp01 = (v: number) => Math.max(0, Math.min(1, v));
+
+/* ─────────────────── 몇 개를 물을 것인가 ─────────────────── */
+
+/**
+ * 2순위 빈칸을 낼 값어치가 있는지 가르는 기준.
+ *
+ * 이 아래로 내려가면 대개 조사·접속어 조각이라, 문제로 내면 아이 시간만 쓰고
+ * 아무것도 안 가르친다.
+ */
+export const SECOND_BLANK_MIN_SCORE = 0.45;
+
+/**
+ * 문장 하나에서 실제로 낼 빈칸을 고른다.
+ *
+ * - 1순위는 무조건 낸다. 문장마다 물음이 하나는 있어야 개념카드가 죽지 않는다
+ *   (인과 문장의 주제어 폴백은 점수가 낮지만 그 문장의 유일한 물음이다).
+ * - 2순위는 값어치가 있을 때만. 점수와 무관하게 상위 2개를 무조건 냈더니
+ *   1순위가 제대로 된 용어여도 2순위 조사가 그대로 출제됐다.
+ *
+ * ⚠ **시드와 캡처가 같은 규칙을 써야 한다.** 전에 시드에만 넣었더니 아이가
+ *   직접 찍어 올린 유인물에서는 조사 빈칸이 그대로 나왔다 — 정작 더 중요한 쪽이다.
+ */
+export function worthAsking(blanks: BlankCandidate[]): BlankCandidate[] {
+  if (blanks.length === 0) return [];
+  const out = [blanks[0]];
+  if (blanks[1] && blanks[1].score >= SECOND_BLANK_MIN_SCORE) out.push(blanks[1]);
+  return out;
+}

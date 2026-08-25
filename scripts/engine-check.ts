@@ -26,6 +26,8 @@ import { scoreStandard } from '../src/engine/mastery';
 import { computeForecast, forecastCaveat, riskScore } from '../src/engine/forecast';
 import { buildHeadline } from '../src/engine/reportDelivery';
 import { extractTerms, splitSentences } from '../src/ingest/text';
+import { worthAsking } from '../src/engine/blanks';
+import { isGrounded, passesMathGate } from '../src/ai/itemGate';
 
 let passed = 0;
 const failures: string[] = [];
@@ -834,6 +836,63 @@ test('근거가 없으면 없다고 말한다 — 랜덤을 예상이라 부르�
 /* ═════════════ 결과 ═════════════ */
 
 console.log('\n' + '─'.repeat(56));
+/* ═════════════ 빈칸 정책 · 문항 생성 관문 ═════════════ */
+
+section('생성 관문');
+
+test('2순위 빈칸은 값어치가 있을 때만 낸다', () => {
+  const strong = { start: 0, end: 3, kind: 'term' as const, score: 0.9, reason: 't' };
+  const weak = { start: 5, end: 6, kind: 'morpheme' as const, score: 0.3, reason: 'm' };
+  const also = { start: 5, end: 8, kind: 'term' as const, score: 0.7, reason: 't2' };
+
+  assert.equal(worthAsking([]).length, 0);
+  // 1순위는 점수가 낮아도 낸다 — 그 문장의 유일한 물음이다
+  assert.equal(worthAsking([weak]).length, 1);
+  assert.equal(worthAsking([strong, weak]).length, 1, '조사 2순위가 문항이 됐다');
+  assert.equal(worthAsking([strong, also]).length, 2);
+});
+
+test('근거 없는 생성 문항은 버린다 (규칙 4)', () => {
+  const concepts = ['빛이 꺾이는 현상을 굴절이라고 한다.', '볼록 렌즈는 빛을 모은다.'];
+  const mk = (fromConcept: string) => ({
+    difficulty: 'applied' as const,
+    format: 'mc_incorrect' as const,
+    stem: '옳지 않은 것은?',
+    choices: [
+      { text: 'a', fromConcept },
+      { text: 'b', fromConcept: concepts[1] },
+      { text: 'c', rule: 'scope_error' as const },
+      { text: 'd', rule: 'partial_truth' as const },
+    ],
+    answerIndex: 2,
+    solutionSteps: ['s'],
+    targetTimeSec: 55,
+    skillTags: [],
+    truthBasis: 'concept' as const,
+  });
+
+  // 원문 그대로면 통과
+  assert.equal(isGrounded(mk(concepts[0]), concepts), true);
+  // 요약·변형된 인용은 근거가 아니다. 통과시키면 아이가 유인물에 없는 문장을 근거로 읽는다.
+  assert.equal(isGrounded(mk('빛이 꺾이는 것을 굴절이라 한다'), concepts), false);
+});
+
+test('수학은 계산 문항을 생성으로 통과시키지 않는다 (규칙 3)', () => {
+  const base = {
+    difficulty: 'applied' as const,
+    format: 'short' as const,
+    stem: 'x 를 구하시오',
+    answer: '4',
+    solutionSteps: ['s'],
+    targetTimeSec: 55,
+    skillTags: [],
+  };
+  assert.equal(passesMathGate({ ...base, truthBasis: 'computed' }, 'math'), false);
+  assert.equal(passesMathGate({ ...base, truthBasis: 'concept' }, 'math'), true);
+  // 다른 과목은 계산 관문 대상이 아니다
+  assert.equal(passesMathGate({ ...base, truthBasis: 'computed' }, 'science'), true);
+});
+
 if (failures.length) {
   console.log(`실패 ${failures.length}건 / 통과 ${passed}건\n`);
   for (const f of failures) console.log('  ✗ ' + f);
