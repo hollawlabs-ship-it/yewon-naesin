@@ -19,7 +19,7 @@ import {
   SUBJECT_LABEL,
 } from '../../src/theme/tokens';
 import { Badge, Button, Card, Divider, Empty, Eyebrow, Field, Row, Spacer, StepDots, T } from '../../src/theme/ui';
-import { useSession } from '../../src/store/useSession';
+import { useSession, type DeepState } from '../../src/store/useSession';
 import type { Choice, ItemFormat, SubjectKey } from '../../src/types';
 
 /** 답 칸이 무엇을 받는 칸인지 말해 준다. 유형마다 적는 것이 다르다. */
@@ -199,6 +199,8 @@ export default function SessionScreen() {
           explanation={s.feedback.explanation}
           /* 신호가 약한 추정을 단정해서 보여주지 않는다 (SPEC 5) */
           cause={s.feedback.causeConfidence >= 0.6 ? s.feedback.cause : null}
+          deep={s.deep}
+          onAskDeep={() => void s.askDeep()}
           onNext={() => {
             setTyped('');
             s.next();
@@ -314,11 +316,15 @@ function Feedback({
   correct,
   explanation,
   cause,
+  deep,
+  onAskDeep,
   onNext,
 }: {
   correct: boolean;
   explanation: string;
   cause: string | null;
+  deep: DeepState;
+  onAskDeep: () => void;
   onNext: () => void;
 }) {
   const scale = useRef(new Animated.Value(0.4)).current;
@@ -370,8 +376,89 @@ function Feedback({
       <Spacer h={space.lg} />
       <Divider />
       <Spacer h={space.md} />
+
+      {/* 더 알아보기 — 눌렀을 때만 부른다.
+          자동으로 띄우면 돈이 새고, 무엇보다 아이가 안 읽는다.
+          키가 없거나 실패하면 조용히 사라진다. 세션은 그대로 끝까지 돈다 (규칙 5·6). */}
+      <DeepPanel state={deep} onAsk={onAskDeep} correct={correct} />
+
       <Button label="다음" onPress={onNext} full />
     </Card>
+  );
+}
+
+/** "왜 내 답이 아닌지" — 미리 써 둔 풀이가 답하지 못하는 것 */
+function DeepPanel({ state, onAsk, correct }: { state: DeepState; onAsk: () => void; correct: boolean }) {
+  if (state.kind === 'unavailable') return null; // 조용히 없던 일이 된다
+
+  if (state.kind === 'idle') {
+    return (
+      <>
+        <Button
+          label={correct ? '헷갈리기 쉬운 곳 보기' : '내 답이 왜 아닌지 보기'}
+          variant="secondary"
+          onPress={onAsk}
+          full
+        />
+        <Spacer h={space.sm} />
+      </>
+    );
+  }
+
+  if (state.kind === 'loading') {
+    return (
+      <>
+        <Button label="찾아보는 중…" variant="secondary" onPress={() => {}} loading full />
+        <Spacer h={space.sm} />
+      </>
+    );
+  }
+
+  const v = state.value;
+  return (
+    <>
+      <View style={{ marginBottom: space.md }}>
+        {/* 근거가 모자라면 단정하지 않는다. 그럴듯한 해설이 틀린 해설보다 나쁘다. */}
+        {v.uncertain ? (
+          <Row style={{ marginBottom: space.sm }}>
+            <Badge label="확실하지 않아요" tint={color.warn} />
+          </Row>
+        ) : null}
+
+        <T size="body" style={{ lineHeight: 22 }}>
+          {v.why}
+        </T>
+
+        <T size="body" style={{ marginTop: space.md, lineHeight: 22 }}>
+          {v.gap}
+        </T>
+
+        {v.related.length ? (
+          <>
+            <Spacer h={space.md} />
+            <T size="micro" tone="faint">
+              같이 보면 좋아요
+            </T>
+            {v.related.map((r) => (
+              <View key={r.term + r.sentence} style={{ marginTop: space.sm }}>
+                <T size="caption" bold>
+                  {r.term}
+                </T>
+                <T size="caption" tone="muted" style={{ marginTop: 2, lineHeight: 19 }}>
+                  {r.sentence}
+                </T>
+              </View>
+            ))}
+          </>
+        ) : null}
+
+        <T size="caption" tone="muted" style={{ marginTop: space.md, lineHeight: 19 }}>
+          {v.nextStep}
+        </T>
+      </View>
+      <Divider />
+      <Spacer h={space.md} />
+    </>
   );
 }
 

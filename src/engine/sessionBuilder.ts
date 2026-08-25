@@ -16,6 +16,7 @@ import type {
   SubjectKey,
 } from '../types';
 import { isDueForExam, overdueDays, ymd } from './spacedRepetition';
+import { josa } from './josa';
 import type { SubjectProgress } from './progression';
 import { SUBJECT_KO } from '../labels';
 
@@ -146,7 +147,9 @@ export function planDay(input: DayPlanInput): DayPlan {
       subjects,
       totalSec: subjects.reduce((a, s) => a + SUBJECT_BUDGET_SEC[s], 0),
       promoted: [],
-      note: '시험 D-' + input.daysToExam + ' · 5과목 전량',
+      // 화면은 실제로 도는 과목만 말한다. 한 과목만 켜 놓고 "5과목 전량"이라고
+      // 적으면 아이는 시험 범위를 다 돌았다고 믿고 앱을 닫는다.
+      note: '시험 D-' + input.daysToExam + ' · ' + examScopeLabel(subjects),
     };
   }
 
@@ -183,6 +186,13 @@ export function planDay(input: DayPlanInput): DayPlan {
       ? '오늘 찍은 ' + promoted.map(subjectKo).join('·') + ' 유인물을 먼저 넣었어요.'
       : null,
   };
+}
+
+/** 시험대비 모드에서 오늘 실제로 도는 범위. 켜진 과목만 말한다 */
+function examScopeLabel(subjects: SubjectKey[]): string {
+  if (!subjects.length) return '켜진 과목이 없어요. 설정에서 과목을 먼저 골라 주세요.';
+  if (subjects.length === ALL_SUBJECTS.length) return '5과목 전량';
+  return subjects.map(subjectKo).join('·') + ' ' + subjects.length + '과목';
 }
 
 /* ═══════════════ 문항 선별 ═══════════════ */
@@ -509,9 +519,29 @@ function buildFormatBonus(
 
 export type LadderAction =
   | { kind: 'advance'; to: SessionStage; extraItems: number; message: string | null }
-  | { kind: 'remedial'; message: string }
+  | { kind: 'remedial'; round: number; message: string }
   | { kind: 'offer_advanced'; message: string }
   | { kind: 'finish'; message: string };
+
+/** 기초 → 응용 관문 통과선 */
+export const BASIC_GATE_ACCURACY = 0.7;
+
+/**
+ * 한 세션에서 기초 보충("다시 보기")을 허용하는 최대 횟수.
+ *
+ * 1로 둔 이유: 두 번째로 같은 관문에 걸렸다는 건 오늘 이 자리에서 더 해봐야
+ * 안 된다는 뜻이다. 같은 문항을 세 번째 돌리면 아이는 개념이 아니라 답의 위치를
+ * 외우고, 화면은 "아무리 해도 안 끝나는 화면"이 된다 (CLAUDE.md 규칙 6).
+ * 틀린 문항은 간격 반복이 내일(+1일)로 다시 잡아 주므로 버려지지 않는다.
+ */
+export const MAX_REMEDIAL_ROUNDS = 1;
+
+/**
+ * 이 밑으로는 정답률로 관문을 막지 않는다.
+ * 2문항 중 1개 틀린 걸 "기초 50%"라고 부르면 그 숫자는 거짓이고,
+ * 그 거짓 숫자 때문에 오늘 배운 걸 못 보고 세션이 끝난다.
+ */
+export const GATE_MIN_SAMPLES = 4;
 
 export interface LadderInput {
   /** 방금 끝난 단계 */
@@ -526,10 +556,16 @@ export interface LadderInput {
   answered: number;
   remainingSec: number;
   nextItemSec: number;
+  /**
+   * 이번 세션에서 이미 돈 기초 보충 횟수. 호출자가 세어서 넘긴다.
+   * 이 값이 없으면 같은 판정이 영원히 반복된다 — 세션이 끝나지 않는다.
+   */
+  remedialRounds?: number;
 }
 
 /**
- * basic 정답률 < 0.70  → applied로 넘어가지 않고 기초 보충
+ * basic 정답률 < 0.70  → applied로 넘어가지 않고 기초 보충 (세션당 최대 1회)
+ * 보충하고도 정답률이 그대로면 → 오늘은 여기서 끝낸다. 억지로 통과시키지 않는다.
  * applied 정답률 ≥ 0.85 → advanced 문항 +1
  * advanced는 절대 강제하지 않는다. 시간이 모자라면 "내일 도전"으로 저장한다.
  */
@@ -547,12 +583,23 @@ export function ladderDecision(i: LadderInput): LadderAction {
 
   // 기초 → 응용 관문. 기초 안(공통↔내 자료)에서는 중간 판정을 하지 않는다 —
   // 공통 문제 몇 개 틀렸다고 유인물 단계로 못 가면 오늘 배운 걸 못 본다.
-  if (next.difficulty === 'applied' && i.basicAnswered > 0) {
+  if (next.difficulty === 'applied' && i.basicAnswered >= GATE_MIN_SAMPLES) {
     const acc = i.basicCorrect / i.basicAnswered;
-    if (acc < 0.7) {
+    if (acc < BASIC_GATE_ACCURACY) {
+      const done = i.remedialRounds ?? 0;
+      if (done < MAX_REMEDIAL_ROUNDS) {
+        return {
+          kind: 'remedial',
+          round: done + 1,
+          message:
+            '기초에서 ' + josa(pct(acc), '이에요') + '. 응용으로 넘어가지 않고 틀린 것부터 다시 봅니다.',
+        };
+      }
+      // 다시 봤는데도 그대로다. 한 번 더 돌리면 답의 위치를 외우게 된다 —
+      // 정직한 출구는 "오늘은 여기까지"다. 틀린 문항은 내일 다시 나온다 (SPEC 6).
       return {
-        kind: 'remedial',
-        message: '기초에서 ' + pct(acc) + '이에요. 응용으로 넘어가지 않고 틀린 것부터 다시 봅니다.',
+        kind: 'finish',
+        message: '다시 봐도 기초가 ' + josa(pct(acc), '이에요') + '. 오늘은 여기까지 하고 내일 같은 데서 다시 시작해요.',
       };
     }
   }

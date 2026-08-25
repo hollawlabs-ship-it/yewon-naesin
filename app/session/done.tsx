@@ -60,8 +60,10 @@ export default function DoneScreen() {
         {deferred > 0 ? (
           <>
             <Spacer h={space.md} />
+            {/* 전에는 "심화 N문항"이라고 못박았다. 이제 기초 관문에서도 세션이 끝나므로
+                남는 문항에 응용이 섞인다. 화면이 아는 것보다 더 말하지 않는다. */}
             <T size="caption" tone="muted">
-              심화 {deferred}문항은 "내일 도전"으로 저장했어요.
+              남은 {deferred}문항은 "내일 도전"으로 저장했어요.
             </T>
           </>
         ) : null}

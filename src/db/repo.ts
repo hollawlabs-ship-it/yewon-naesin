@@ -210,6 +210,7 @@ export const toItem = (r: ItemRow): Item => ({
   subject: r.subject,
   curriculumVer: r.curriculum_ver,
   textbookIsbn: r.textbook_isbn,
+  unitId: r.unit_id,
   unitPath: [],
   standardCode: r.standard_code,
   skillTags: json(r.skill_tags, [] as string[]),
@@ -567,3 +568,32 @@ export const listUnits = (subject: SubjectKey) =>
   all<UnitRow>('SELECT * FROM unit WHERE subject = ? ORDER BY order_no', [subject]);
 
 export const unitPath = (r: UnitRow): string[] => json(r.path, [] as string[]);
+
+/* ═══════════════ 해설 근거 ═══════════════ */
+
+/**
+ * 그 문항의 해설을 쓸 때 **근거로 쓸 수 있는** 개념 문장.
+ *
+ * AI 해설이 이 밖의 사실을 만들지 못하게 하는 울타리다 (CLAUDE.md 규칙 4의 정신).
+ * 같은 단원 카드를 먼저 주고, 단원이 없는 문항은 같은 과목에서 채운다.
+ * 근거가 하나도 없으면 해설을 만들지 않는다.
+ */
+export async function groundingSentences(
+  subject: SubjectKey,
+  unitId: string | null,
+  limit = 12,
+): Promise<string[]> {
+  const rows = unitId
+    ? await all<{ text: string }>(
+        'SELECT text FROM concept_card WHERE unit_id = ? ORDER BY emphasis_score DESC LIMIT ?',
+        [unitId, limit],
+      )
+    : [];
+  if (rows.length) return rows.map((r) => r.text);
+
+  const fallback = await all<{ text: string }>(
+    'SELECT text FROM concept_card WHERE subject = ? ORDER BY emphasis_score DESC LIMIT ?',
+    [subject, limit],
+  );
+  return fallback.map((r) => r.text);
+}

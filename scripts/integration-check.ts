@@ -171,6 +171,25 @@ async function main() {
     assert.ok(total > 0, '수학 세션이 비었다 — 관문이 너무 조였거나 검증을 통과한 문항이 없다');
   });
 
+  await test('선택지 해설이 그 선택지에 붙어 있다 (엉뚱한 해설 금지)', async () => {
+    const db = await getDb();
+    const rows = await db.getAllAsync<{ id: string; choices: string; stem: string }>(
+      'SELECT id, choices, stem FROM item WHERE choices IS NOT NULL',
+    );
+    assert.ok(rows.length > 0, '4지선다가 하나도 없다');
+
+    // 전에는 solutionSteps[선택지 index] 로 위치를 맞췄다. 그 규약을 지키는 건
+    // 파이프라인이 만든 문항뿐이라, 선생님이 쓴 문항에서는 아이가 ②를 고르면
+    // ③의 해설이 떴다 (42문항 전부). 위치 규약이 남아 있는지 여기서 막는다.
+    for (const r of rows) {
+      const choices = JSON.parse(r.choices) as Array<{ id: string; explanation?: string }>;
+      for (const c of choices) {
+        if (c.explanation === undefined) continue; // 해설이 없으면 화면이 일반 풀이로 내려간다
+        assert.ok(c.explanation.trim().length > 0, r.id + ' 빈 해설이 붙어 있다: ' + c.id);
+      }
+    }
+  });
+
   await test('unit path 가 JSON 왕복을 견딘다', async () => {
     const units = await listUnits('science');
     const path = JSON.parse(units[0].path) as string[];

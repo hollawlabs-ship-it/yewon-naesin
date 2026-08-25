@@ -221,6 +221,7 @@ function buildChoices(
   for (let i = 0; i < a.choices.length; i++) {
     const c = a.choices[i];
     const choice: Choice = { id: 'c' + i, text: c.text };
+    if (c.explanation) choice.explanation = c.explanation;
 
     if (c.fromConcept) {
       const at = conceptText.indexOf(c.fromConcept);

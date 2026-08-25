@@ -8,7 +8,7 @@
  *
  * 원본 사진은 기기 로컬에만 남는다. DB에는 경로와 파생물만 (CLAUDE.md 규칙 2).
  */
-import type { SubjectKey, Capture } from '../types';
+import type { SubjectKey, Capture, Choice } from '../types';
 import { findBlankCandidates, maskSentence } from '../engine/blanks';
 import { buildMcCorrect, buildMcIncorrect, type TrueStatement } from '../engine/distractors';
 import { getSetting } from '../db/client';
@@ -212,9 +212,9 @@ async function buildFromRecognition(
         targetTimeSec: 55,
         format: 'mc_correct',
         stem: '다음 중 옳은 것은?',
-        choices: mc.choices,
+        choices: withExplanations(mc),
         answer: mc.answerId,
-        solutionSteps: stepsInChoiceOrder(mc),
+        solutionSteps: [st.text],
         sourceType: input.sourceType,
         sourceCaptureId: captureId,
         emphasisScore: 0,
@@ -230,9 +230,9 @@ async function buildFromRecognition(
         targetTimeSec: 60,
         format: 'mc_incorrect',
         stem: '다음 중 옳지 않은 것은?',
-        choices: mcIncorrect.choices,
+        choices: withExplanations(mcIncorrect),
         answer: mcIncorrect.answerId,
-        solutionSteps: stepsInChoiceOrder(mcIncorrect),
+        solutionSteps: [mcIncorrect.explanations[mcIncorrect.answerId] ?? ''].filter(Boolean),
         sourceType: input.sourceType,
         sourceCaptureId: captureId,
         emphasisScore: 0,
@@ -245,14 +245,16 @@ async function buildFromRecognition(
 }
 
 /**
- * 해설을 **선택지가 화면에 나오는 순서 그대로** 늘어놓는다.
+ * 선택지별 해설을 **선택지 객체에 직접 붙인다.**
  *
- * 세션 화면은 `solutionSteps[선택지 index]` 를 그 선택지의 해설로 읽는다
- * (`src/store/useSession.ts` 의 findChoiceExplanation).
- * 그런데 `buildMcCorrect`/`buildMcIncorrect` 는 선택지를 섞어서 돌려주고
- * 해설은 id(c0·c1…)로 담아 준다. `Object.values` 로 꺼내면 섞기 전 순서가 나와서,
- * 아이가 ②를 골랐는데 ③의 해설을 읽는 일이 생긴다. id 로 맞춰 꺼낸다.
+ * 전에는 해설을 `solutionSteps` 배열에 선택지 순서대로 늘어놓고 화면이
+ * `solutionSteps[index]` 로 되찾아 갔다. 위치로 짝을 맞추는 구조라
+ * 한쪽만 바뀌면 조용히 어긋난다 — 실제로 어긋나 있었다.
+ * 이제 위치 규약이 없으므로 섞든 걸러내든 해설이 따라다닌다.
  */
-function stepsInChoiceOrder(built: { choices: Array<{ id: string }>; explanations: Record<string, string> }): string[] {
-  return built.choices.map((c) => built.explanations[c.id] ?? '');
+function withExplanations(built: { choices: Choice[]; explanations: Record<string, string> }): Choice[] {
+  return built.choices.map((c) => {
+    const explanation = built.explanations[c.id];
+    return explanation ? { ...c, explanation } : c;
+  });
 }

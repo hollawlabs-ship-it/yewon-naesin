@@ -14,7 +14,6 @@ import { attemptsBetween, listMastery, listUnits } from '../../src/db/repo';
 import { causeMix } from '../../src/engine/errorCause';
 import { addDays, ymd } from '../../src/engine/spacedRepetition';
 import { computeForecast, forecastCaveat, riskScore } from '../../src/engine/forecast';
-import { useApp } from '../../src/store/useApp';
 import type { ErrorCause, SubjectKey } from '../../src/types';
 
 const ALL: SubjectKey[] = ['korean', 'math', 'english', 'social', 'science'];
@@ -22,20 +21,29 @@ const ALL: SubjectKey[] = ['korean', 'math', 'english', 'social', 'science'];
 /** 이 아래로는 비율을 말하지 않는다. 1건을 100%라고 하면 숫자가 거짓이 된다. */
 const CAUSE_MIN_SAMPLES = 5;
 
+/**
+ * 성취기준 하나를 숙달도로 인정하는 최소 응답 수.
+ * `mastery.weakest()` 의 minAttempts 와 같은 값이다 — 화면과 리포트가 다른 기준을
+ * 쓰면 같은 과목이 두 곳에서 다른 점수로 보인다.
+ */
+const MASTERY_MIN_ATTEMPTS = 2;
+
+/** 5각 레이더는 세 꼭짓점부터 형태가 나온다. 둘 이하면 막대로 보여준다. */
+const RADAR_MIN_SUBJECTS = 3;
+
 export default function AnalysisScreen() {
-  const { settings } = useApp();
-  // 지금 공부하는 과목만 본다. 안 고른 상태면 빈 화면 대신 아무것도 계산하지 않는다.
-  const activeSubjects = useMemo(
-    () => (settings.activeSubject ? [settings.activeSubject] : []),
-    [settings.activeSubject],
-  );
+  // 분석은 "과목 간 비교"가 목적인 화면이다. 지금 고른 과목 하나만 그리면
+  // 비교 대상이 사라져서 이 화면이 존재할 이유가 없어진다 — 레이더도 영영 안 뜬다.
+  // 그래서 activeSubject(지금 공부하는 과목)가 아니라 5과목 전부를 본다.
+  // 대신 "안 풀어 본 과목을 0점"으로 그리지는 않는다. 그건 없는 숫자를 만드는 것이다.
+  const subjectsInView = ALL;
   const [weekAttempts, setWeekAttempts] = useState<{ total: number; correct: number; causes: ErrorCause[] }>({
     total: 0,
     correct: 0,
     causes: [],
   });
   const [mastery, setMastery] = useState<Array<{ standard_code: string; subject: SubjectKey; score: number; attempts: number }>>([]);
-  const [forecast, setForecast] = useState<Array<{ label: string; probability: number; mastery: number }>>([]);
+  const [forecast, setForecast] = useState<Array<{ label: string; subject: SubjectKey; probability: number; mastery: number }>>([]);
   const [caveat, setCaveat] = useState<string | null>(null);
 
   const load = useCallback(async () => {
@@ -53,10 +61,11 @@ export default function AnalysisScreen() {
     const m = await listMastery();
     setMastery(m);
 
-    // 출제 예상 — 캡처가 쌓여야 의미가 생긴다
+    // 출제 예상 — 캡처가 쌓여야 의미가 생긴다.
+    // 위험 단원은 과목을 가로질러 줄을 세워야 "지금 뭘 먼저"가 나온다.
     const masteryByCode = Object.fromEntries(m.map((x) => [x.standard_code, x.score]));
     const inputs = [];
-    for (const subject of activeSubjects) {
+    for (const subject of subjectsInView) {
       for (const u of await listUnits(subject)) {
         const path = JSON.parse(u.path) as string[];
         inputs.push({
@@ -76,10 +85,15 @@ export default function AnalysisScreen() {
       [...f]
         .sort((a, b) => riskScore(b) - riskScore(a))
         .slice(0, 5)
-        .map((x) => ({ label: x.unitPath[x.unitPath.length - 1] ?? x.unitPath[0], probability: x.probability, mastery: x.mastery })),
+        .map((x) => ({
+          label: x.unitPath[x.unitPath.length - 1] ?? x.unitPath[0],
+          subject: x.subject,
+          probability: x.probability,
+          mastery: x.mastery,
+        })),
     );
     setCaveat(forecastCaveat(f));
-  }, [activeSubjects]);
+  }, [subjectsInView]);
 
   useFocusEffect(
     useCallback(() => {
@@ -92,11 +106,19 @@ export default function AnalysisScreen() {
   const wrongTotal = weekAttempts.causes.length;
   const enoughCauseSamples = wrongTotal >= CAUSE_MIN_SAMPLES;
 
-  const subjectScores = activeSubjects.map((s) => {
-    const rows = mastery.filter((m) => m.subject === s);
-    const score = rows.length ? Math.round(rows.reduce((a, b) => a + b.score, 0) / rows.length) : 0;
-    return { subject: s, score };
-  });
+  // 응답이 2회도 안 쌓인 성취기준은 점수로 세지 않는다. 그렇게 만든 과목 평균은
+  // "아직 모른다"를 "0점"이라고 말하는 것과 같다 (숙달도 표본 기준: mastery.weakest).
+  const subjectScores = useMemo(
+    () =>
+      subjectsInView
+        .map((s) => {
+          const rows = mastery.filter((m) => m.subject === s && m.attempts >= MASTERY_MIN_ATTEMPTS);
+          if (!rows.length) return null;
+          return { subject: s, score: Math.round(rows.reduce((a, b) => a + b.score, 0) / rows.length) };
+        })
+        .filter((v): v is { subject: SubjectKey; score: number } => v !== null),
+    [mastery, subjectsInView],
+  );
 
   return (
     <Screen>
@@ -175,17 +197,19 @@ export default function AnalysisScreen() {
       <Divider />
       <Spacer h={space.lg} />
 
-      <SectionTitle>과목별 숙달도</SectionTitle>
-      {subjectScores.every((s) => s.score === 0) ? (
+      <SectionTitle hint="지난주의 나와 비교하는 화면이에요. 푼 적 있는 과목만 나와요.">과목별 숙달도</SectionTitle>
+      {/* 표본이 있는데 점수가 0인 것과, 표본이 아예 없는 것은 다른 말이다.
+          전자는 "다 틀렸거나 오래 안 봤다"이므로 0점 그대로 보여준다. */}
+      {subjectScores.length === 0 ? (
         <Card>
           <T size="caption" tone="muted">
-            아직 숙달도를 계산할 만큼 풀지 않았어요. 성취기준마다 2회 이상 풀면 점수가 나와요.
+            아직 숙달도를 계산할 만큼 풀지 않았어요. 성취기준마다 {MASTERY_MIN_ATTEMPTS}회 이상 풀면 점수가 나와요.
           </T>
         </Card>
       ) : (
-        <Card style={subjectScores.length > 2 ? { alignItems: 'center' } : undefined}>
-          {/* 과목이 한둘이면 5각 레이더는 형태가 안 나온다. v0.1은 과학 하나라 이게 첫 화면이다. */}
-          {subjectScores.length > 2 ? (
+        <Card style={subjectScores.length >= RADAR_MIN_SUBJECTS ? { alignItems: 'center' } : undefined}>
+          {/* 두 과목 이하면 5각 레이더가 찌그러져 형태가 안 나온다. 그때는 막대로 보여준다. */}
+          {subjectScores.length >= RADAR_MIN_SUBJECTS ? (
             <>
               <Radar values={subjectScores} />
               <Spacer h={space.md} />
@@ -232,8 +256,9 @@ export default function AnalysisScreen() {
           {forecast.map((f, i) => (
             <View key={f.label + i} style={{ marginTop: i ? space.lg : 0 }}>
               <Row justify="space-between" style={{ marginBottom: space.xs }}>
+                {/* 5과목을 한 줄로 세우므로 어느 과목 단원인지 밝힌다 */}
                 <T size="caption" style={{ flex: 1 }} numberOfLines={1}>
-                  {f.label}
+                  {SUBJECT_LABEL[f.subject]} · {f.label}
                 </T>
                 <T size="micro" tone="faint">
                   출제 {Math.round(f.probability * 100)}% · 숙달 {Math.round(f.mastery)}

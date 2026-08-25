@@ -69,6 +69,15 @@ export interface Choice {
   distractorRule?: DistractorRule;
   /** 참 진술의 원문 근거. 없으면 선택지로 쓸 수 없다 (CLAUDE.md 규칙 4) */
   sourceSpan?: { captureId: string; start: number; end: number };
+  /**
+   * 이 선택지를 고른 아이에게 보여줄 해설.
+   *
+   * 전에는 `solutionSteps[선택지 index]` 로 위치를 맞췄는데, 그 규약을 지키는 건
+   * 파이프라인이 만든 문항뿐이었다. 선생님이 직접 쓴 문항은 solutionSteps 가
+   * 선택지별 해설이 아니라 일반 풀이라, 아이가 ②를 고르면 ③의 해설이 떴다
+   * (5과목 42문항 전부). 위치로 짝을 맞추는 구조를 없애고 선택지에 직접 붙인다.
+   */
+  explanation?: string;
 }
 
 export interface Item {
@@ -76,6 +85,8 @@ export interface Item {
   subject: SubjectKey;
   curriculumVer: '2015개정' | '2022개정';
   textbookIsbn: string | null;
+  /** 해설 근거를 이 단원 개념카드에서 고른다 (repo.groundingSentences) */
+  unitId: string | null;
   unitPath: string[];
   standardCode: string | null;
   skillTags: string[];

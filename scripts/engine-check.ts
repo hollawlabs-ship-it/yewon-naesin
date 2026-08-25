@@ -10,12 +10,21 @@ import assert from 'node:assert/strict';
 
 import { findBlankCandidates, gradeBlank, maskSentence } from '../src/engine/blanks';
 import { buildMcCorrect, buildMcIncorrect, generateDistractors, mathDistractors, type TrueStatement } from '../src/engine/distractors';
-import { buildSession, ladderDecision, planDay, updateSpeedFactor, type PoolItem } from '../src/engine/sessionBuilder';
+import {
+  buildSession,
+  ladderDecision,
+  MAX_REMEDIAL_ROUNDS,
+  planDay,
+  updateSpeedFactor,
+  type PoolItem,
+} from '../src/engine/sessionBuilder';
+import { hasFinalConsonant, josa } from '../src/engine/josa';
 import { isDueForExam, nextReview, nowIso, ymd, REVIEW_INTERVALS } from '../src/engine/spacedRepetition';
 import { computeProgress } from '../src/engine/progression';
 import { classifyError } from '../src/engine/errorCause';
 import { scoreStandard } from '../src/engine/mastery';
 import { computeForecast, forecastCaveat, riskScore } from '../src/engine/forecast';
+import { buildHeadline } from '../src/engine/reportDelivery';
 import { extractTerms, splitSentences } from '../src/ingest/text';
 
 let passed = 0;
@@ -312,6 +321,32 @@ test('D-21에 시험대비 모드로 자동 전환되고 5과목 90분이 된다
   assert.equal(p.totalSec, 900 * 4 + 1800); // 90분
 });
 
+test('시험대비 안내는 실제로 도는 과목만 말한다', () => {
+  const all = planDay({ date: new Date('2026-08-25T09:00:00'), capturedToday: [], daysToExam: 11 });
+  assert.ok(all.note?.includes('5과목 전량'), all.note ?? '');
+
+  // 한 과목만 켠 상태에서 "5과목 전량"이라고 적으면 화면이 거짓말을 한다
+  const one = planDay({
+    date: new Date('2026-08-25T09:00:00'),
+    capturedToday: [],
+    daysToExam: 11,
+    enabledSubjects: ['science'],
+  });
+  assert.deepEqual(one.subjects, ['science']);
+  assert.ok(!one.note?.includes('5과목'), one.note ?? '');
+  assert.ok(one.note?.includes('과학'), one.note ?? '');
+  assert.ok(one.note?.includes('D-11'), one.note ?? '');
+
+  const none = planDay({
+    date: new Date('2026-08-25T09:00:00'),
+    capturedToday: [],
+    daysToExam: 11,
+    enabledSubjects: [],
+  });
+  assert.equal(none.totalSec, 0);
+  assert.ok(!none.note?.includes('5과목'), none.note ?? '');
+});
+
 test('v0.1은 과학만 켜면 과학만 나온다', () => {
   const p = planDay({
     date: new Date('2026-08-24T09:00:00'),
@@ -442,6 +477,49 @@ test('응용 85% 이상이면 심화를 한 문항 더 준다', () => {
   assert.equal(d.kind === 'advance' ? d.extraItems : -1, 1);
 });
 
+test('기초를 계속 틀려도 세션은 끝난다 — 다시 보기 무한 반복 금지 (규칙 6)', () => {
+  // 행정실이 영어에서 관측: 남은 문항 7 → 13 → 7 → 13 순환.
+  // useSession.next() 는 remedial 을 받으면 틀린 문항으로 basic 단계를 하나 끼워 넣고,
+  // 그 단계가 끝나면 다시 같은 관문(다음 = applied)에 도착한다. 성적이 안 오르면
+  // 판정도 같아서, 예산이 바닥날 때까지 같은 화면이 돈다.
+  //
+  // 아래는 그 루프를 그대로 돌린다. 아이는 기초를 계속 30%만 맞힌다.
+  let remedialRounds = 0;
+  let guard = 0;
+  let action = ladder({ phase: 'mine_basic', nextPhase: 'applied', basicCorrect: 3, basicAnswered: 10, remedialRounds });
+
+  while (action.kind === 'remedial') {
+    remedialRounds = action.round;
+    guard += 1;
+    assert.ok(guard <= 5, '다시 보기가 ' + guard + '회 반복돼도 끝나지 않는다');
+    action = ladder({ phase: 'mine_basic', nextPhase: 'applied', basicCorrect: 3, basicAnswered: 10, remedialRounds });
+  }
+
+  assert.equal(remedialRounds, MAX_REMEDIAL_ROUNDS, '보충 횟수: ' + remedialRounds);
+  // 억지로 응용에 통과시키지도 않는다. 정직한 출구는 "오늘은 여기까지"다.
+  assert.equal(action.kind, 'finish');
+  assert.ok(action.kind === 'finish' && action.message.includes('내일'), action.kind === 'finish' ? action.message : '');
+});
+
+test('보충하고 정답률이 오르면 응용으로 넘어간다', () => {
+  const d = ladder({ phase: 'mine_basic', nextPhase: 'applied', basicCorrect: 8, basicAnswered: 10, remedialRounds: 1 });
+  assert.equal(d.kind, 'advance');
+});
+
+test('기초 표본이 적으면 정답률로 막지 않는다', () => {
+  // 2문항 중 1개 틀린 걸 "기초 50%"라고 부르면 그 숫자가 거짓말이다.
+  const d = ladder({ phase: 'mine_basic', nextPhase: 'applied', basicCorrect: 1, basicAnswered: 2 });
+  assert.equal(d.kind, 'advance');
+  const enough = ladder({ phase: 'mine_basic', nextPhase: 'applied', basicCorrect: 2, basicAnswered: 4 });
+  assert.equal(enough.kind, 'remedial');
+});
+
+test('사다리 문구의 조사가 맞는다', () => {
+  const d = ladder({ phase: 'mine_basic', nextPhase: 'applied', basicCorrect: 0, basicAnswered: 10 });
+  assert.ok(d.kind === 'remedial' && d.message.includes('0%예요'), d.kind === 'remedial' ? d.message : d.kind);
+  assert.ok(d.kind === 'remedial' && !d.message.includes('0%이에요'));
+});
+
 test('심화는 강제되지 않는다 — 시간이 모자라면 내일로', () => {
   const d = ladder({ phase: 'applied', nextPhase: 'advanced', remainingSec: 10, nextItemSec: 90 });
   assert.equal(d.kind, 'finish');
@@ -520,6 +598,45 @@ test('속도 계수는 표본이 적으면 안 움직인다', () => {
   assert.equal(updateSpeedFactor(1, [{ elapsedSec: 60, targetTimeSec: 30 }]), 1);
   const next = updateSpeedFactor(1, Array.from({ length: 8 }, () => ({ elapsedSec: 60, targetTimeSec: 30 })));
   assert.ok(next > 1 && next <= 1.8, '보정값: ' + next);
+});
+
+test('해금 안내 문구의 조사가 맞는다', () => {
+  const p = computeProgress(att('basic', 30, 15)); // 50%
+  assert.ok(p.nextStepLabel.includes('80%가 되면'), p.nextStepLabel);
+  assert.ok(!p.nextStepLabel.includes('80%이 되면'), p.nextStepLabel);
+});
+
+/* ═════════════ 조사 (읽는 소리 기준) ═════════════ */
+
+section('engine/josa');
+
+test('받침 있는 말 뒤에는 이/은/을, 없는 말 뒤에는 가/는/를', () => {
+  assert.equal(josa('수학', '이'), '수학이');
+  assert.equal(josa('사회', '이'), '사회가');
+  assert.equal(josa('국어', '은'), '국어는');
+  assert.equal(josa('과학', '은'), '과학은');
+  assert.equal(josa('책', '을'), '책을');
+  assert.equal(josa('문제', '을'), '문제를');
+});
+
+test('숫자는 글자가 아니라 읽는 소리로 판단한다', () => {
+  // 0 영 · 1 일 · 3 삼 · 6 육 · 7 칠 · 8 팔 → 받침 / 2 4 5 9 → 받침 없음
+  for (const d of ['0', '1', '3', '6', '7', '8']) assert.equal(hasFinalConsonant(d), true, d);
+  for (const d of ['2', '4', '5', '9']) assert.equal(hasFinalConsonant(d), false, d);
+  assert.equal(josa('3', '이'), '3이');
+  assert.equal(josa('2', '이'), '2가');
+});
+
+test('%로 끝나면 "퍼센트"로 읽는다 — 앞 숫자를 보지 않는다', () => {
+  assert.equal(josa('80%', '이'), '80%가');
+  assert.equal(josa('0%', '이에요'), '0%예요');
+  assert.equal(josa('62%', '이에요'), '62%예요');
+});
+
+test('판단할 수 없는 말은 받침 없는 쪽으로 붙인다', () => {
+  assert.equal(hasFinalConsonant('sign_error'), null);
+  assert.equal(josa('sign_error', '이'), 'sign_error가');
+  assert.equal(hasFinalConsonant(''), null);
 });
 
 /* ═════════════ 간격 반복 (SPEC 6) ═════════════ */
@@ -626,6 +743,26 @@ test('오래 안 보면 점수가 감쇠한다', () => {
   const fresh = scoreStandard(attempts, new Date('2026-08-22T09:00:00'));
   const stale = scoreStandard(attempts, new Date('2026-09-19T09:00:00')); // 28일 = 반감기 2회
   assert.ok(stale < fresh / 3, `fresh ${fresh} / stale ${stale}`);
+});
+
+/* ═════════════ 학부모 리포트 (SPEC 11) ═════════════ */
+
+section('engine/reportDelivery');
+
+test('한 줄 요약이 "수학가" 라고 쓰지 않는다', () => {
+  const headline = buildHeadline({
+    periodStart: '2026-08-17',
+    periodEnd: '2026-08-23',
+    activity: { daysCompleted: 4, daysPlanned: 6, totalMinutes: 150, streak: 2, byWeekday: [] },
+    mastery: [
+      { subject: 'math', score: 41, delta: -2 },
+      { subject: 'science', score: 70, delta: 1 },
+    ],
+    causeMix: [],
+    weakStandards: [],
+    nextWeek: { rotation: [], focusUnits: [] },
+  });
+  assert.ok(headline.includes('수학이 계속'), headline);
 });
 
 /* ═════════════ 출제 예상 (SPEC 7.2) ═════════════ */

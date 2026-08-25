@@ -8,6 +8,7 @@
  */
 import type { ErrorCause, SubjectKey } from '../types';
 import { CAUSE_KO, SUBJECT_KO } from '../labels';
+import { josa } from './josa';
 
 /* ─────────────────────── 채널 ─────────────────────── */
 
@@ -59,7 +60,8 @@ export function buildHeadline(r: Omit<WeeklyReport, 'headline' | 'kind'>): strin
   if (dropped.length) {
     parts.push(`${dropped.map(ko).join('·')} 숙달도가 떨어졌습니다.`);
   } else if (worst && worst.score < 60) {
-    parts.push(`${ko(worst.subject)}가 계속 걸려 있습니다.`);
+    // '수학가' 가 되지 않도록 받침을 본다
+    parts.push(`${josa(ko(worst.subject), '이')} 계속 걸려 있습니다.`);
   }
   if (r.exam && r.exam.daysLeft <= 21) {
     parts.push(`시험 D-${r.exam.daysLeft}.`);

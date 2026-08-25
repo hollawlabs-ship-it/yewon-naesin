@@ -23,6 +23,14 @@ export interface AuthoredChoice {
   fromConcept?: string;
   /** 오답이면 어떤 규칙으로 훼손했는지 (SPEC 3.2) */
   rule?: DistractorRule;
+  /**
+   * **이 선택지를 고른 아이에게** 보여줄 한 줄.
+   *
+   * `solutionSteps` 는 "왜 답이 답인지"를 적는 곳이고, 여기는 "네가 고른 게 왜 아닌지"다.
+   * 아이는 자기가 고른 것에 대한 설명을 읽어야 다음에 안 틀린다.
+   * 비워 두면 화면이 일반 풀이로 내려간다 — 그 선택지의 해설인 척하지는 않는다.
+   */
+  explanation?: string;
 }
 
 /** 직접 작성한 응용·심화 문항 */

@@ -12,6 +12,7 @@
  * 이 모듈은 DB를 모른다. 응답 목록을 받아 판정만 한다.
  */
 import type { Difficulty } from '../types';
+import { josa } from './josa';
 
 /**
  * 해금 기준. 교육적 판단이라 정답이 없다 — 2주 관측 후 조정할 값이다.
@@ -110,15 +111,19 @@ function nextStep(
       '기초 정답률 ' +
       pct(basic.accuracy) +
       ' — ' +
-      pct(UNLOCK.applied.minAccuracy) +
-      '이 되면 응용이 열려요.'
+      josa(pct(UNLOCK.applied.minAccuracy), '이') +
+      ' 되면 응용이 열려요.'
     );
   }
 
   if (applied.answered === 0) return '응용이 열렸어요.';
   if (applied.remaining !== null) return '응용 ' + applied.remaining + '문항 더 풀면 심화가 열려요.';
   return (
-    '응용 정답률 ' + pct(applied.accuracy) + ' — ' + pct(UNLOCK.advanced.minAccuracy) + '이 되면 심화가 열려요.'
+    '응용 정답률 ' +
+    pct(applied.accuracy) +
+    ' — ' +
+    josa(pct(UNLOCK.advanced.minAccuracy), '이') +
+    ' 되면 심화가 열려요.'
   );
 }
 
