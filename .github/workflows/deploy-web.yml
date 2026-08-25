@@ -53,9 +53,7 @@ jobs:
         run: npm run typecheck && npm run check:engine
 
       - name: 웹 빌드
-        run: |
-          node scripts/copy-sql-wasm.mjs
-          npx expo export --platform web --output-dir dist
+        run: npm run build:web
 
       # SPA 라서 /session/science 같은 깊은 링크는 서버에 파일이 없다.
       # GitHub Pages 는 404.html 을 돌려주므로 index 를 복사해 라우터가 받게 한다.

@@ -7,7 +7,7 @@
     "start": "expo start",
     "android": "expo start --android",
     "ios": "expo start --ios",
-    "web": "node scripts/copy-sql-wasm.mjs && expo start --web",
+    "web": "node scripts/copy-sql-wasm.mjs && node scripts/make-icons.mjs && expo start --web",
     "typecheck": "tsc --noEmit",
     "sync:schema": "node scripts/sync-schema.mjs",
     "check:engine": "tsx scripts/engine-check.ts",
@@ -17,7 +17,8 @@
     "check:sql": "python scripts/sql-check.py",
     "check:db": "tsx --tsconfig scripts/tsconfig.integration.json scripts/integration-check.ts",
     "check:all": "npm run check && npm run check:bundle",
-    "web:wasm": "node scripts/copy-sql-wasm.mjs"
+    "web:wasm": "node scripts/copy-sql-wasm.mjs",
+    "build:web": "node scripts/copy-sql-wasm.mjs && node scripts/make-icons.mjs && expo export --platform web --output-dir dist && node scripts/pwa-inject.mjs"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^0.120.0",

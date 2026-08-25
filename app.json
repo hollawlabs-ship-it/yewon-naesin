@@ -44,7 +44,13 @@
     },
     "web": {
       "bundler": "metro",
-      "output": "single"
+      "output": "single",
+      "name": "예원 내신",
+      "shortName": "예원 내신",
+      "themeColor": "#2F6FED",
+      "backgroundColor": "#F5F7FA",
+      "display": "standalone",
+      "lang": "ko"
     }
   }
 }
