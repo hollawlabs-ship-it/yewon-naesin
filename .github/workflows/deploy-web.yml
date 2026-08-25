@@ -1,12 +1,16 @@
 # 웹 버전을 GitHub Pages 로 배포한다.
 #
-# 실기기 없이 화면을 확인하려고 만든 경로다. 실제 사용 기기는 iOS/Android 이고,
+# 실기기 없이 화면을 확인하려고 만든 경로이자, 폰 홈 화면에 저장해 쓰는 경로다.
 # 웹에서는 expo-sqlite 대신 sql.js(wasm)가 돈다 (src/db/sqlite.web.ts).
 #
-# Pages 활성화는 이 워크플로가 알아서 한다 (configure-pages 의 enablement).
-# 전에는 사람이 Settings → Pages 를 먼저 눌러야 했고, 안 누른 상태에서는
-# 빌드가 전부 성공한 뒤 deploy-pages 단계만 실패했다 — 4회 연속 그렇게 죽었다.
-# 빌드 성공 로그 때문에 배포된 줄 알기 쉬운 실패라 더 나빴다.
+# ── 왜 gh-pages 브랜치인가 ──────────────────────────────────────────────
+# 처음에는 actions/deploy-pages 를 썼는데 6번 연속 실패했다. 빌드는 매번
+# 성공하고 배포 단계에서만 죽어서, 초록 로그만 보면 배포된 줄 알기 쉬웠다.
+# 원인은 저장소에 Pages site 가 없는 것이었고, 그건 사람이 Settings 에서
+# 켜 줘야 했다 — 그 메뉴를 못 찾으면 거기서 막힌다.
+#
+# public 저장소는 gh-pages 브랜치가 올라오면 GitHub 이 Pages 를 자동으로 켠다.
+# 실제로 그렇게 켜졌다. 사람이 눌러야 하는 단계가 없는 쪽을 택한다.
 name: deploy-web
 
 on:
@@ -15,31 +19,17 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: read
-  pages: write
-  id-token: write
+  contents: write # gh-pages 브랜치에 푸시한다
 
-# 배포는 한 번에 하나만. 진행 중인 것을 취소하지는 않는다(빌드가 반쯤 올라가면 더 나쁘다).
 concurrency:
   group: pages
   cancel-in-progress: false
 
 jobs:
-  build:
+  deploy:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-
-      # Pages 가 꺼져 있으면 여기서 켠다.
-      #
-      # continue-on-error 인 이유: 이 단계는 저장소 권한에 달려 있어서 실패할 수 있다
-      # (Settings → Actions → Workflow permissions 가 읽기 전용이면 못 켠다).
-      # 그때 빌드까지 같이 죽이면 아무것도 안 남는다 — 켜는 데 실패하더라도
-      # 빌드와 아티팩트는 끝까지 가고, 배포 단계에서만 걸리게 둔다.
-      - uses: actions/configure-pages@v5
-        continue-on-error: true
-        with:
-          enablement: true
 
       - uses: actions/setup-node@v4
         with:
@@ -52,6 +42,7 @@ jobs:
       - name: 검증
         run: npm run typecheck && npm run check:engine
 
+      # 아이콘 생성 + wasm 복사 + export + PWA 메타 주입까지 한 번에
       - name: 웹 빌드
         run: npm run build:web
 
@@ -62,16 +53,11 @@ jobs:
           cp dist/index.html dist/404.html
           touch dist/.nojekyll
 
-      - uses: actions/upload-pages-artifact@v3
+      - name: gh-pages 로 배포
+        uses: peaceiris/actions-gh-pages@v4
         with:
-          path: dist
-
-  deploy:
-    needs: build
-    runs-on: ubuntu-latest
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
-    steps:
-      - id: deployment
-        uses: actions/deploy-pages@v4
+          github_token: ${{ secrets.GITHUB_TOKEN }}
+          publish_dir: ./dist
+          publish_branch: gh-pages
+          # 빌드 산출물이라 이력을 쌓을 이유가 없다. 저장소가 무거워지기만 한다.
+          force_orphan: true
