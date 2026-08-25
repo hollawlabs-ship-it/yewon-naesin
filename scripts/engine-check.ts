@@ -18,7 +18,7 @@ import {
   updateSpeedFactor,
   type PoolItem,
 } from '../src/engine/sessionBuilder';
-import { hasFinalConsonant, josa } from '../src/engine/josa';
+import { hasFinalConsonant, josa, josaOnly } from '../src/engine/josa';
 import { isDueForExam, nextReview, nowIso, ymd, REVIEW_INTERVALS } from '../src/engine/spacedRepetition';
 import { computeProgress } from '../src/engine/progression';
 import { classifyError } from '../src/engine/errorCause';
@@ -891,6 +891,14 @@ test('수학은 계산 문항을 생성으로 통과시키지 않는다 (규칙 
   assert.equal(passesMathGate({ ...base, truthBasis: 'concept' }, 'math'), true);
   // 다른 과목은 계산 관문 대상이 아니다
   assert.equal(passesMathGate({ ...base, truthBasis: 'computed' }, 'science'), true);
+});
+
+test('조사만 떼어 쓸 때 앞말이 두 번 나오지 않는다', () => {
+  // 실제로 `적은 답은 "5"5였어요` 가 화면에 떴다. josa() 는 앞말까지 붙여 준다.
+  assert.equal(josa('5', '이었'), '5였');
+  assert.equal(josaOnly('5', '이었'), '였');
+  assert.equal(josaOnly('3', '이었'), '이었'); // 3 은 받침이 있다 (삼)
+  assert.equal('"' + '5' + '"' + josaOnly('5', '이었') + '어요.', '"5"였어요.');
 });
 
 if (failures.length) {

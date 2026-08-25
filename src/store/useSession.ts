@@ -12,6 +12,7 @@ import { classifyError } from '../engine/errorCause';
 import { gradeBlank } from '../engine/blanks';
 import { scoreStandard } from '../engine/mastery';
 import { ymd } from '../engine/spacedRepetition';
+import { josaOnly } from '../engine/josa';
 import { getSetting, setSetting } from '../db/client';
 import { explain, type Explanation } from '../ai/explain';
 import {
@@ -48,6 +49,13 @@ export interface AnswerFeedback {
   correctAnswerText: string;
   /** 아이가 실제로 쓴 것. AI 해설이 "왜 내 답이 아닌지"에 답하려면 이게 필요하다 */
   givenText: string;
+  /**
+   * 미리 만들어 둔 풀이. 수학 계산 문항은 SymPy 가 만든 계산 과정이 여기 들어 있다.
+   *
+   * 정답만 알려주면 아이는 왜 그렇게 되는지 모른다. DB 에는 들어 있는데 화면이
+   * 안 쓰고 있었다 — 계산 문제를 냈으면서 계산은 안 보여주고 있었던 셈이다.
+   */
+  steps: string[];
 }
 
 /** AI 해설의 상태. 세션을 막지 않고 뒤에서 들어온다 (규칙 5) */
@@ -392,7 +400,11 @@ async function grade(
       ? ['넘긴 문항이에요.', '정답은 "' + answerText(item) + '"입니다.']
       : chosen
         ? [findChoiceExplanation(item, chosen.id) ?? '정답은 "' + answerText(item) + '"입니다.']
-        : ['정답은 "' + answerText(item) + '"입니다.', typed ? '적은 답은 "' + typed + '"이었어요.' : ''];
+        : [
+            '정답은 "' + answerText(item) + '"입니다.',
+            // "5"이었어요 처럼 받침을 무시하면 아이가 가장 자주 보는 문장이 어색해진다
+            typed ? '적은 답은 "' + typed + '"' + josaOnly(typed, '이었') + '어요.' : '',
+          ];
 
     explanation = [...parts, verdict.prescription]
       .map((p) => p.trim())
@@ -438,6 +450,7 @@ async function grade(
       givenText: chosenChoiceId
         ? (item.choices?.find((c) => c.id === chosenChoiceId)?.text ?? chosenChoiceId)
         : (typed ?? ''),
+      steps: item.solutionSteps.filter((s) => s.trim()),
     },
     stageScore: { correct: s.stageScore.correct + (correct ? 1 : 0), answered: s.stageScore.answered + 1 },
     totals: {

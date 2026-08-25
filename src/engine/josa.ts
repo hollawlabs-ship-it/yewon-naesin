@@ -67,6 +67,8 @@ const PAIRS = {
   '으로': ['으로', '로'],
   '이에요': ['이에요', '예요'],
   '이라': ['이라', '라'],
+  // `적은 답은 "5"이었어요` 처럼 아이가 가장 자주 보는 문장에서 걸린다
+  '이었': ['이었', '였'],
 } as const;
 
 export type JosaKey = keyof typeof PAIRS;
@@ -81,4 +83,14 @@ export function josa(word: string, key: JosaKey): string {
   const has = hasFinalConsonant(word);
   if (key === '으로' && (has === false || endsWithRieul(word))) return word + withoutFinal;
   return word + (has ? withFinal : withoutFinal);
+}
+
+/**
+ * 조사만 돌려준다. 앞말을 따옴표로 감싸는 등 사이에 뭔가 끼워야 할 때 쓴다.
+ *
+ * `josa()` 는 앞말까지 붙여 주므로 `'"' + x + '"' + josa(x, '이었')` 처럼 쓰면
+ * 앞말이 두 번 나온다 — 실제로 `적은 답은 "5"5였어요` 가 화면에 떴다.
+ */
+export function josaOnly(word: string, key: JosaKey): string {
+  return josa(word, key).slice(word.length);
 }

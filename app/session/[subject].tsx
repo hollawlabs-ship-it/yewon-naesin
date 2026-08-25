@@ -199,6 +199,7 @@ export default function SessionScreen() {
           explanation={s.feedback.explanation}
           /* 신호가 약한 추정을 단정해서 보여주지 않는다 (SPEC 5) */
           cause={s.feedback.causeConfidence >= 0.6 ? s.feedback.cause : null}
+          steps={s.feedback.steps}
           deep={s.deep}
           onAskDeep={() => void s.askDeep()}
           onNext={() => {
@@ -316,6 +317,7 @@ function Feedback({
   correct,
   explanation,
   cause,
+  steps,
   deep,
   onAskDeep,
   onNext,
@@ -323,6 +325,7 @@ function Feedback({
   correct: boolean;
   explanation: string;
   cause: string | null;
+  steps: string[];
   deep: DeepState;
   onAskDeep: () => void;
   onNext: () => void;
@@ -372,6 +375,31 @@ function Feedback({
           </T>
         </View>
       </Row>
+
+      {/* 계산 과정. 답만 주면 아이는 왜 그렇게 되는지 모른다.
+          한 줄짜리는 그 문항이 나온 개념 문장이라 다르게 이름 붙인다. */}
+      {steps.length > 0 ? (
+        <>
+          <Spacer h={space.lg} />
+          <Divider />
+          <Spacer h={space.md} />
+          <T size="micro" tone="faint">
+            {steps.length > 1 ? '풀이' : '이 문장에서 나왔어요'}
+          </T>
+          {steps.map((line, i) => (
+            <Row key={i} gap={space.sm} align="flex-start" style={{ marginTop: space.sm }}>
+              {steps.length > 1 ? (
+                <T size="caption" tone="faint" style={{ minWidth: 16 }}>
+                  {i + 1}
+                </T>
+              ) : null}
+              <T size="caption" style={{ flex: 1, lineHeight: 20 }}>
+                {line}
+              </T>
+            </Row>
+          ))}
+        </>
+      ) : null}
 
       <Spacer h={space.lg} />
       <Divider />
