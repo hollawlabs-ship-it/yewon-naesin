@@ -171,6 +171,29 @@ async function main() {
     assert.ok(total > 0, '수학 세션이 비었다 — 관문이 너무 조였거나 검증을 통과한 문항이 없다');
   });
 
+  await test('교육과정을 고치면 이미 쓰던 기기에도 반영된다', async () => {
+    const db = await getDb();
+
+    // 실제로 있었던 일: 수학 기초를 계산 문항으로 바꿔 배포했는데 이미 쓰던
+    // 기기에서는 옛 괄호넣기가 그대로 나왔다. seedIfEmpty 가 unit 에 행이 있으면
+    // 곧장 나가 버렸고, "예시 데이터 지우기" 도 unit 은 안 지워서 재시드가
+    // 영영 안 걸렸다. 교육과정을 고쳐도 아이에게 닿지 않으면 고친 의미가 없다.
+    const before = await db.getFirstAsync<{ n: number }>('SELECT COUNT(*) AS n FROM item');
+    assert.ok((before?.n ?? 0) > 0, '먼저 시드가 있어야 한다');
+
+    // 옛 개정본을 쓰던 기기를 흉내낸다
+    await setSetting('curriculum_revision', '옛-개정본');
+    const reseeded = await seedIfEmpty();
+    assert.equal(reseeded, true, '개정본이 바뀌었는데 다시 심지 않았다');
+
+    const after = await db.getFirstAsync<{ n: number }>('SELECT COUNT(*) AS n FROM item');
+    assert.equal(after?.n, before?.n, '재시드 뒤 문항 수가 달라졌다 (중복 또는 누락)');
+
+    // 같은 개정본이면 다시 심지 않는다. 앱을 열 때마다 지웠다 넣으면
+    // 간격반복 스케줄이 매번 초기화된다.
+    assert.equal(await seedIfEmpty(), false, '같은 개정본인데 또 심었다');
+  });
+
   await test('수학 기초는 용어 빈칸이 아니라 계산 문항이다', async () => {
     const db = await getDb();
 

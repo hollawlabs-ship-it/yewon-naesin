@@ -11,7 +11,7 @@
  * ⚠ 공용 파일. 과목 선생님은 여기를 고치지 않는다.
  */
 import type { Choice, SubjectKey } from '../types';
-import { one, run, tx, uid } from '../db/client';
+import { getSetting, one, run, setSetting, tx, uid } from '../db/client';
 import { findBlankCandidates, maskSentence, worthAsking } from '../engine/blanks';
 import { insertItems, type NewItem } from '../db/repo';
 import { extractTerms } from '../ingest/text';
@@ -44,12 +44,32 @@ const CAP_PREFIX = 'cap_seed_';
 
 const unitId = (subject: SubjectKey, order: number) => 'unit_' + subject + '_' + order;
 
-export async function seedIfEmpty(): Promise<boolean> {
-  const existing = await one<{ n: number }>('SELECT COUNT(*) AS n FROM unit');
-  if ((existing?.n ?? 0) > 0) return false;
+/**
+ * 교육과정 개정 번호. **내용을 바꿨으면 올린다.**
+ *
+ * 이게 없어서 실제로 이런 일이 있었다: 수학 기초를 계산 문항으로 바꿔 배포했는데
+ * 이미 앱을 쓰던 기기에서는 옛 괄호넣기가 그대로 나왔다. `seedIfEmpty` 가
+ * `unit` 에 행이 있으면 곧장 나가 버렸기 때문이다. 설정의 "예시 데이터 지우기" 도
+ * `unit` 은 안 지워서 재시드가 영영 걸리지 않았다 — 브라우저 저장소를 통째로
+ * 비우는 것 말고는 방법이 없었다.
+ *
+ * 교육과정을 고쳐도 아이에게 닿지 않으면 고친 의미가 없다.
+ */
+const CURRICULUM_REVISION = '2026-08-26.math-calc';
 
+export async function seedIfEmpty(): Promise<boolean> {
   const curricula = seededCurricula();
   if (curricula.length === 0) return false;
+
+  const existing = await one<{ n: number }>('SELECT COUNT(*) AS n FROM unit');
+  const seeded = (existing?.n ?? 0) > 0;
+  const revision = await getSetting('curriculum_revision', '');
+
+  if (seeded && revision === CURRICULUM_REVISION) return false;
+
+  // 개정본이 들어왔다. 시드 자료만 걷어내고 다시 심는다 —
+  // 아이가 직접 찍은 캡처와 그 문항, 푼 기록은 그대로 둔다.
+  if (seeded) await clearSeed();
 
   await tx(async (h) => {
     for (const c of curricula) {
@@ -64,6 +84,9 @@ export async function seedIfEmpty(): Promise<boolean> {
   });
 
   for (const c of curricula) await seedSubject(c);
+
+  // 다 심은 뒤에 표시한다. 중간에 죽으면 다음 실행이 다시 시도한다.
+  await setSetting('curriculum_revision', CURRICULUM_REVISION);
   return true;
 }
 
@@ -321,5 +344,16 @@ export async function clearSeed(): Promise<void> {
     await h.runAsync('DELETE FROM item WHERE source_capture_id LIKE ?', [like]);
     await h.runAsync('DELETE FROM concept_card WHERE capture_id LIKE ?', [like]);
     await h.runAsync('DELETE FROM capture WHERE id LIKE ?', [like]);
+
+    // 단원도 지운다. 안 지우면 다음 시드가 같은 id 로 INSERT 하다 깨지고,
+    // 무엇보다 `unit` 이 남아 있는 한 seedIfEmpty 가 "이미 심었다"고 판단해
+    // 교육과정 개정이 영영 안 걸린다.
+    // 아이가 직접 찍은 자료의 문항은 unit_id 가 NULL 이라 영향받지 않는다.
+    await h.runAsync("UPDATE item SET unit_id = NULL WHERE unit_id LIKE 'unit_%'");
+    await h.runAsync("UPDATE concept_card SET unit_id = NULL WHERE unit_id LIKE 'unit_%'");
+    await h.runAsync("DELETE FROM unit WHERE id LIKE 'unit_%'");
   });
+
+  // 개정 표시도 지운다. 다음 실행에서 반드시 다시 심는다.
+  await setSetting('curriculum_revision', '');
 }
