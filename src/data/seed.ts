@@ -55,7 +55,7 @@ const unitId = (subject: SubjectKey, order: number) => 'unit_' + subject + '_' +
  *
  * 교육과정을 고쳐도 아이에게 닿지 않으면 고친 의미가 없다.
  */
-const CURRICULUM_REVISION = '2026-08-26.math-calc';
+const CURRICULUM_REVISION = '2026-08-26.semester2';
 
 export async function seedIfEmpty(): Promise<boolean> {
   const curricula = seededCurricula();

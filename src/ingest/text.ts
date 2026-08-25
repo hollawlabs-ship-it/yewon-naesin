@@ -3,6 +3,8 @@
  * 순수 함수만 둔다.
  */
 import { hasFinalConsonant } from '../engine/josa';
+// 정의문에서 피정의어만 남기는 규칙은 한 곳에 둔다 — 두 군데면 언젠가 갈린다
+import { definedTerm } from '../engine/blanks';
 
 /**
  * 문장 분리. 한국어 교과서 문체 기준 — "~이다.", "~한다." 로 끝난다.
@@ -67,14 +69,21 @@ export function extractTerms(sentence: string): string[] {
   // `라고 한다`만 잡으면 안 된다 — 교과서는 "…라고 하며, …" 로 문장을 잇는 경우가 아주 많고,
   // 그 문장들이 통째로 빈칸 후보 0개가 되어 개념카드가 영영 문제로 안 나갔다.
   // 최소 일치(`{2,20}?`)여야 "화성암이라고"에서 "화성암이"가 아니라 "화성암"이 잡힌다.
+  // 공백을 허용해야 두 어절 용어가 산다. 전에는 `[가-힣]` 만 봐서
+  // `명사적 용법` → `용법`, `등속 직선 운동` → `운동` 으로 잘렸다.
+  // 잘린 조각이 힌트로 들어가면 점수 1.0 이라 정작 제대로 된 용어를 눌러 버리고,
+  // 그 조각이 단원의 다른 문장에도 걸려 엉뚱한 곳이 빈칸이 된다.
   for (const re of [
-    /([가-힣A-Za-z0-9·]{2,20}?)(?:이)?라고\s*(?:한다|하며|하고|부른다|부르며|합니다)/g,
+    /([가-힣A-Za-z0-9·\s]{2,20}?)(?:이)?라고\s*(?:한다|하며|하고|부른다|부르며|합니다)/g,
+    // `~라 한다` 는 앞에 공백을 허용하면 `…라고 한` 의 `한` 까지 걸려 쓰레기가 나온다.
+    // 이 패턴만 공백 없이 둔다.
     /([가-힣A-Za-z0-9·]{2,20}?)(?:이)?라\s*(?:한다|하며|부른다)/g,
   ]) {
     re.lastIndex = 0;
     let d: RegExpExecArray | null;
     while ((d = re.exec(sentence))) {
-      const term = stripDefinitionYi(d[1].trim());
+      const term = stripDefinitionYi(definedTerm(d[1].trim()));
+      if (!term) continue;
       out.add(term);
       defined.add(term);
     }

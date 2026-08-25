@@ -88,10 +88,15 @@ async function main() {
 
   await test('시드가 들어가고 두 번 넣지 않는다', async () => {
     assert.equal(await seedIfEmpty(), true, '첫 시드가 안 들어갔다');
+
+    // 단원 수를 상수로 못박지 않는다. 전에 7로 박아 뒀더니 교육과정을 개정할 때
+    // 테스트가 깨졌고, 개정하는 쪽이 테스트에 맞추려고 단원을 억지로 7개로
+    // 맞추게 됐다 — 테스트가 내용을 지배하면 안 된다. 교육과정이 원본이다.
     const units = await listUnits('science');
-    assert.equal(units.length, 7);
+    assert.ok(units.length > 0, '단원이 하나도 안 들어갔다');
+
     assert.equal(await seedIfEmpty(), false, '시드가 두 번 들어갔다');
-    assert.equal((await listUnits('science')).length, 7);
+    assert.equal((await listUnits('science')).length, units.length, '두 번째 호출이 단원을 바꿨다');
   });
 
   await test('시드에서 문항이 실제로 만들어졌다', async () => {
@@ -236,9 +241,11 @@ async function main() {
 
   await test('unit path 가 JSON 왕복을 견딘다', async () => {
     const units = await listUnits('science');
+    // 여기서 볼 것은 JSON 왕복이지 단원 이름이 아니다.
+    // 전에 '지권'을 박아 뒀더니 2학기 개정에서 반드시 깨졌다.
     const path = JSON.parse(units[0].path) as string[];
     assert.ok(Array.isArray(path) && path.length === 2, JSON.stringify(path));
-    assert.ok(path[0].includes('지권'));
+    assert.ok(path.every((p) => typeof p === 'string' && p.length > 0), '단원 경로가 비었다: ' + JSON.stringify(path));
   });
 
   await test('개념카드 blank_candidates 가 JSON 왕복을 견딘다', async () => {
@@ -542,13 +549,16 @@ async function main() {
   });
 
   await test('숙달도 upsert 가 두 번 넣지 않고 갱신한다', async () => {
-    await upsertMastery([{ standardCode: '9과-지권-01', subject: 'science', score: 40, attempts: 3 }]);
-    await upsertMastery([{ standardCode: '9과-지권-01', subject: 'science', score: 65, attempts: 5 }]);
+    // 실제 성취기준 코드를 쓸 이유가 없다. 교육과정이 바뀌면 같이 깨진다.
+    const CODE = '테스트-성취기준-01';
+    await upsertMastery([{ standardCode: CODE, subject: 'science', score: 40, attempts: 3 }]);
+    await upsertMastery([{ standardCode: CODE, subject: 'science', score: 65, attempts: 5 }]);
     const map = await masteryMap();
-    assert.equal(map['9과-지권-01'], 65);
+    assert.equal(map[CODE], 65);
     const db = await getDb();
     const row = await db.getFirstAsync<{ n: number }>(
-      "SELECT COUNT(*) AS n FROM mastery WHERE standard_code = '9과-지권-01'",
+      'SELECT COUNT(*) AS n FROM mastery WHERE standard_code = ?',
+      [CODE],
     );
     assert.equal(row?.n, 1, '행이 중복 생성됐다');
   });
