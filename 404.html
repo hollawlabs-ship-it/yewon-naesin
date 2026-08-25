@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="ko">
+  <head>
+    <meta charset="utf-8" />
+    <meta httpEquiv="X-UA-Compatible" content="IE=edge" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>예원 내신</title>
+    <!-- The `react-native-web` recommended style reset: https://necolas.github.io/react-native-web/docs/setup/#root-element -->
+    <style id="expo-reset">
+      /* These styles make the body full-height */
+      html,
+      body {
+        height: 100%;
+      }
+      /* These styles disable body scrolling if you are using <ScrollView> */
+      body {
+        overflow: hidden;
+      }
+      /* These styles make the root element full-height */
+      #root {
+        display: flex;
+        height: 100%;
+        flex: 1;
+      }
+    </style>
+  <meta name="theme-color" content="#2F6FED">
+
+    <link rel="manifest" href="/yewon-naesin/manifest.json">
+    <link rel="apple-touch-icon" href="/yewon-naesin/apple-touch-icon.png">
+    <link rel="icon" type="image/png" sizes="192x192" href="/yewon-naesin/icon-192.png">
+    <meta name="description" content="오늘 배운 걸 오늘 문제로.">
+    <!-- iOS 는 manifest 를 거의 안 본다. 홈 화면 실행이 실제로 걸리는 곳은 이 셋이다. -->
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="default">
+    <meta name="apple-mobile-web-app-title" content="예원 내신">
+    <style>
+      /* 홈 화면에서 띄우면 전체 화면이 된다. 스크롤 튕김이 앱 같지 않아 막는다. */
+      body { overscroll-behavior-y: none; background-color: #F5F7FA; }
+      /* 문항을 길게 눌렀을 때 나오는 회색 하이라이트 제거 */
+      * { -webkit-tap-highlight-color: transparent; }
+    </style>
+  </head>
+
+  <body>
+    <!-- Use static rendering with Expo Router to support running without JavaScript. -->
+    <noscript>
+      You need to enable JavaScript to run this app.
+    </noscript>
+    <!-- The root element for your Expo app. -->
+    <div id="root"></div>
+  <script src="/yewon-naesin/_expo/static/js/web/entry-ce1872d106bf283c1b8131a07f5b448c.js" defer></script>
+</body>
+</html>
