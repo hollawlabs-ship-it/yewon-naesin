@@ -106,6 +106,53 @@ test('빈칸끼리 겹치지 않는다', () => {
   }
 });
 
+// 아래 세 건은 국어·사회·영어 담당이 각자 실제 문장을 쓰다가 부딪친 것이다.
+// 셋 다 앱은 멀쩡해 보이면서 문항만 조용히 나빠지는 종류라, 테스트로 못박아 둔다.
+
+test('정의문이 아닌 인과 문장도 빈칸이 잡힌다', () => {
+  // 개념카드는 생기는데 문항이 영영 안 나오면, 아이는 그 문장을 읽기만 하고
+  // 한 번도 테스트받지 않는다. 화면상으로는 아무 문제가 없어 보인다.
+  const cases = [
+    '같은 세기의 지진이라도 건물이 튼튼하게 지어진 지역일수록 피해가 대체로 작게 나타난다.',
+    '위도가 높아질수록 태양 에너지가 넓은 면적에 퍼지기 때문에 기온이 낮아진다.',
+  ];
+  for (const text of cases) {
+    const blanks = findBlankCandidates(text, { subject: 'social' });
+    assert.ok(blanks.length > 0, '후보가 0개다: ' + text);
+  }
+});
+
+test('두 어절 용어가 뒤 한 어절로 잘리지 않는다', () => {
+  const text = '지구 내부의 힘으로 지형이 만들어지는 작용을 내적 작용이라고 한다.';
+  const blanks = findBlankCandidates(text, { subject: 'science' });
+  const picked = text.slice(blanks[0].start, blanks[0].end);
+  assert.equal(picked, '내적 작용', '용어가 잘렸다: ' + picked);
+});
+
+test('빈칸에 조사가 딸려 들어가지 않는다', () => {
+  const text = '지각판이 서로 부딪치거나 어긋나는 경계에서는 지진이 자주 일어난다.';
+  const blanks = findBlankCandidates(text, { subject: 'social' });
+  for (const b of blanks) {
+    const w = text.slice(b.start, b.end);
+    assert.ok(
+      !/(에서|에게|으로|에는|이라도|일수록)$/.test(w),
+      '정답에 조사가 붙었다: ' + w,
+    );
+  }
+});
+
+test('영어는 한국어 조사를 빈칸으로 쓰지 않는다', () => {
+  // 영어 개념 문장은 설명이 한국어일 뿐 학습 대상은 영어다.
+  // `을`·`는`·`가` 를 지우는 건 영어 학습에 아무 가치가 없다.
+  // (국어는 조사가 실제 출제 대상이라 이 규칙을 적용하지 않는다)
+  const text = '주어가 3인칭 단수이고 현재시제일 때 일반동사에는 -s 또는 -es 를 붙인다.';
+  const blanks = findBlankCandidates(text, { subject: 'english', max: 4 });
+  for (const b of blanks) {
+    const w = text.slice(b.start, b.end);
+    assert.ok(!/^(을|를|은|는|이|가|의|에|와|과|도)$/.test(w), '한국어 조사가 빈칸이 됐다: ' + w);
+  }
+});
+
 test('마스킹하면 답이 발문에서 사라진다', () => {
   const text = '마그마가 식어서 굳어진 암석을 화성암이라고 한다.';
   const blanks = findBlankCandidates(text, { subject: 'science', termHints: ['화성암'] });

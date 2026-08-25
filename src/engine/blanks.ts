@@ -29,10 +29,16 @@ const KIND_WEIGHT: Record<BlankKind, number> = {
   morpheme: 0.4,
 };
 
-/** 국어·영어는 형태소가 실제 출제 대상이라 순위를 올린다 */
+/**
+ * 국어는 형태소(조사·어미)가 실제 출제 대상이라 순위를 올린다.
+ *
+ * **영어는 아예 만들지 않는다** (findBlankCandidates 참고). 영어 개념 문장은 설명이
+ * 한국어일 뿐 학습 대상은 영어다 (`주어가 3인칭 단수일 때 일반동사에는 -s 를 붙인다`).
+ * 여기서 `가`·`는`을 지우면 영어를 하나도 묻지 않는 문제가 된다.
+ * 두 과목을 "형태소 과목"으로 묶어 둔 것이 원인이었다.
+ */
 const SUBJECT_KIND_BOOST: Partial<Record<SubjectKey, Partial<Record<BlankKind, number>>>> = {
   korean: { morpheme: 0.5, term: -0.1 },
-  english: { morpheme: 0.5, term: -0.1 },
 };
 
 /* ─────────────────── 1. 전문 용어 ─────────────────── */
@@ -257,7 +263,11 @@ export function findBlankCandidates(text: string, opts: BlankOptions): BlankCand
     ...findTerms(text, opts.termHints ?? []),
     ...findNumbers(text),
     ...findConnectives(text),
-    ...(opts.subject === 'korean' || opts.subject === 'english' ? findMorphemes(text) : []),
+    // findMorphemes 는 **한국어** 조사·어미를 찾는다. 국어에서만 학습 대상이다.
+    // 영어 개념 문장에도 한국어 조사가 잔뜩 들어 있지만 그건 설명을 위한 발판일 뿐이라
+    // 점수를 낮추는 걸로는 부족하다 — 후보 자체를 만들지 않는다.
+    // (영어 형태소 -s/-ed/-ing 인식은 별건이다. docs/TASKS.md 참고)
+    ...(opts.subject === 'korean' ? findMorphemes(text) : []),
   ].map((c) => ({
     ...c,
     score: clamp01(c.score * (KIND_WEIGHT[c.kind] + (boost[c.kind] ?? 0))),
@@ -290,21 +300,34 @@ export function findBlankCandidates(text: string, opts: BlankOptions): BlankCand
  * 조사 앞의 명사는 그 문장이 무엇에 대한 문장인지를 담고 있다.
  */
 function findTopicNoun(text: string): BlankCandidate | null {
-  const re = /([가-힣]{2,12})(을|를|은|는)(?=\s)/g;
+  // 을/를/은/는 만 보면 순수 인과 문장이 통째로 빠진다.
+  //   "…건물이 튼튼하게 지어진 지역일수록 피해가 대체로 작게 나타난다."
+  // 정의문도 아니고 저 조사도 없어서 후보가 0개가 되고, 그러면 개념카드는 생기는데
+  // 문항은 영영 안 나온다. 아이는 그 문장을 읽기만 하고 한 번도 테스트받지 않는다.
+  // 사회·과학처럼 인과 문장 비중이 높은 과목에서 계속 부딪친다. 주격(이/가)까지 본다.
+  const re = /([가-힣]{2,12})(을|를|은|는|이|가)(?=\s)/g;
   let m: RegExpExecArray | null;
   let best: BlankCandidate | null = null;
 
   while ((m = re.exec(text))) {
-    const word = m[1];
+    // "경계에서는" 처럼 조사가 이미 붙은 덩어리가 잡힌다. 벗겨내지 않으면
+    // 정답이 `경계에서` 가 되어, 아이가 `경계` 라고 쓰면 틀렸다는 말을 듣는다.
+    const raw = m[1];
+    const word = stripJosa(raw);
     if (STOPWORDS.has(word)) continue;
     if (/^(그것|이것|저것|여기|거기|우리|사람|경우|때문|다음|모두)$/.test(word)) continue;
 
-    // 목적어(을/를)가 주제어(은/는)보다 정의 대상일 확률이 높다
-    const score = (m[2] === '을' || m[2] === '를' ? 0.34 : 0.3) + Math.min(word.length, 6) * 0.005;
+    // 목적어(을/를) > 주제어(은/는) > 주격(이/가) 순으로 정의 대상일 확률이 높다.
+    // 주격을 가장 낮게 두는 이유: "…이 커진다" 처럼 서술의 주어일 때가 많아
+    // 지워도 배우는 게 적다. 다른 후보가 있으면 그쪽이 이겨야 한다.
+    const josa = m[2];
+    const base = josa === '을' || josa === '를' ? 0.34 : josa === '은' || josa === '는' ? 0.3 : 0.26;
+    const score = base + Math.min(word.length, 6) * 0.005;
     if (!best || score > best.score) {
+      const start = m.index + raw.indexOf(word);
       best = {
-        start: m.index,
-        end: m.index + word.length,
+        start,
+        end: start + word.length,
         kind: 'term',
         score,
         reason: '문장의 주제어 (다른 후보가 없어 선택)',

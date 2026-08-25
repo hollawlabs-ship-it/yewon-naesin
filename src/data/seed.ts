@@ -12,7 +12,7 @@
  */
 import type { Choice, SubjectKey } from '../types';
 import { one, run, tx, uid } from '../db/client';
-import { findBlankCandidates, maskSentence } from '../engine/blanks';
+import { findBlankCandidates, maskSentence, type BlankCandidate } from '../engine/blanks';
 import { insertItems, type NewItem } from '../db/repo';
 import { extractTerms } from '../ingest/text';
 import { nowIso } from '../engine/spacedRepetition';
@@ -92,7 +92,7 @@ async function seedSubject(c: SubjectCurriculum): Promise<void> {
         ],
       );
 
-      for (const b of blanks.slice(0, 2)) {
+      for (const b of worthAsking(blanks)) {
         const { stem, answer } = maskSentence(text, b);
         items.push({
           subject: c.subject,
@@ -160,6 +160,28 @@ function buildAuthored(c: SubjectCurriculum, captureId: string, conceptText: str
     });
   }
 
+  return out;
+}
+
+/**
+ * 문장 하나에서 몇 개를 물을 것인가.
+ *
+ * 전에는 점수와 무관하게 상위 2개를 무조건 문항으로 만들었다. 그래서 1순위가
+ * 제대로 된 용어여도 2순위에 남은 조사(`을`, `가`)가 그대로 출제됐다 —
+ * `말의 뜻을 구별해 주는 소리의 가장 작은 단위( )` 는 아무것도 묻지 않는다.
+ *
+ * 그래서 이렇게 가른다:
+ *   - 1순위는 무조건 낸다. 문장마다 물음이 하나는 있어야 개념카드가 죽지 않는다.
+ *     (인과 문장의 주제어 폴백은 점수가 낮지만 그 문장의 유일한 물음이다)
+ *   - 2순위는 **물어볼 값어치가 있을 때만** 낸다. 억지로 채운 두 번째 문항은
+ *     아이 시간을 쓰면서 아무것도 안 가르친다.
+ */
+const SECOND_BLANK_MIN_SCORE = 0.45;
+
+function worthAsking(blanks: BlankCandidate[]): BlankCandidate[] {
+  if (blanks.length === 0) return [];
+  const out = [blanks[0]];
+  if (blanks[1] && blanks[1].score >= SECOND_BLANK_MIN_SCORE) out.push(blanks[1]);
   return out;
 }
 
