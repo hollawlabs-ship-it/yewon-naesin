@@ -7,6 +7,7 @@
  * 이 모듈은 순수 함수만 둔다. DB·네트워크를 부르지 않는다.
  */
 import type { SubjectKey } from '../types';
+import { hasFinalConsonant } from './josa';
 
 export type BlankKind = 'term' | 'number' | 'connective' | 'morpheme';
 
@@ -73,6 +74,43 @@ const STOPWORDS = new Set([
 
 const JOSA = /(은|는|이|가|을|를|와|과|의|에|에서|으로|로|도|만|부터|까지|보다|처럼|에게|한테|이라고|라고|이란|란)$/;
 
+/**
+ * 정의문의 `이라고` 에서 조사 쪽 `이` 를 떼어낸다.
+ *
+ * 패턴이 `(?:이)?라고` 로 이 를 선택 처리해 두었지만, 앞 그룹이 최소 2글자를
+ * 요구해서 한 글자 용어에서는 `이` 까지 끌고 들어온다:
+ *   `수나 문자의 곱으로만 이루어진 식을 항이라고 한다.` → 정답이 `항이`
+ * 아이가 `항` 이라고 쓰면 틀렸다는 말을 듣는다.
+ *
+ * 한국어 규칙으로 가른다 — 받침이 있으면 `이라고`, 없으면 `라고` 다.
+ * 그래서 `이` 앞 글자에 받침이 있을 때만 뗀다. `종이라고` 의 `종이` 는
+ * 종(ㅇ 받침) + 이라고 이므로 같은 규칙으로 `종` 이 된다. 이 경우는
+ * 실제 용어가 `종이` 일 수도 있어 애매하지만, 정의문에서 훨씬 흔한 쪽을 택한다.
+ */
+function stripDefinitionYi(captured: string): string {
+  if (!captured.endsWith('이')) return captured;
+  const stem = captured.slice(0, -1);
+  if (!stem) return captured;
+  return hasFinalConsonant(stem) === true ? stem : captured;
+}
+
+/**
+ * 정의문에서 잡은 덩어리 중 **피정의어만** 남긴다.
+ *
+ * 마지막 두 어절까지 보는 이유는 `내적 작용` 같은 두 어절 용어를 살리기 위해서다.
+ * 그런데 그러면 앞 어절까지 딸려 온다:
+ *   `…곱으로만 이루어진 식을 항이라고 한다.` → `식을 항`
+ * 조사로 끝나는 앞 어절은 정의 대상이 아니라 문장의 다른 성분이다. 떼어낸다.
+ */
+function definedTerm(trimmed: string): string {
+  const words = trimmed.split(/\s+/);
+  if (words.length < 2) return trimmed;
+
+  const [prev, last] = words.slice(-2);
+  // `식을`, `것을`, `현상을` … 은 피정의어가 아니다
+  return JOSA.test(prev) ? last : prev + ' ' + last;
+}
+
 function stripJosa(word: string): string {
   const m = word.match(JOSA);
   if (!m) return word;
@@ -84,9 +122,14 @@ function findTerms(text: string, hints: string[]): BlankCandidate[] {
   const out: BlankCandidate[] = [];
   const seen = new Set<string>();
 
-  const push = (start: number, end: number, score: number, reason: string) => {
+  /**
+   * `minLen` 기본값이 2인 이유는 한 글자 조각이 대개 쓰레기이기 때문이다.
+   * 다만 정의문은 그 문장이 **대놓고 지목한** 용어라 한 글자여도 진짜다
+   * (`…식을 항이라고 한다` 의 `항`). 그 경우만 1을 허용한다.
+   */
+  const push = (start: number, end: number, score: number, reason: string, minLen = 2) => {
     const raw = text.slice(start, end).trim();
-    if (raw.length < 2 || raw.length > 20) return;
+    if (raw.length < minLen || raw.length > 20) return;
     if (STOPWORDS.has(raw)) return;
     const key = start + ':' + end;
     if (seen.has(key)) return;
@@ -113,11 +156,11 @@ function findTerms(text: string, hints: string[]): BlankCandidate[] {
     while ((m = re.exec(text))) {
       const captured = m[group];
       if (!captured) continue;
-      const trimmed = captured.trim();
+      const trimmed = stripDefinitionYi(captured.trim());
       const offset = m.index + m[0].indexOf(trimmed);
-      const word = stripJosa(trimmed.split(/\s+/).slice(-2).join(' '));
+      const word = stripJosa(definedTerm(trimmed));
       const wi = text.indexOf(word, offset);
-      if (wi >= 0) push(wi, wi + word.length, 0.95, reason);
+      if (wi >= 0) push(wi, wi + word.length, 0.95, reason, 1);
     }
   }
 
@@ -344,7 +387,9 @@ export function maskSentence(
 ): { stem: string; answer: string } {
   const answer = text.slice(blank.start, blank.end);
   const width = Math.max(4, Math.min(12, answer.length * 2));
-  const stem = text.slice(0, blank.start) + '( ' + ' '.repeat(width) + ' )' + text.slice(blank.end);
+  // 줄바꿈 없는 공백( ). 일반 공백을 쓰면 좁은 화면에서 괄호가 줄을 넘어
+  // "…물리적 (" / ")가 활발하다" 로 쪼개진다. 폰에서 쓰는 앱이라 이게 기본 상황이다.
+  const stem = text.slice(0, blank.start) + '( ' + ' '.repeat(width) + ' )' + text.slice(blank.end);
   return { stem, answer };
 }
 

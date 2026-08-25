@@ -72,6 +72,8 @@ async function seedSubject(c: SubjectCurriculum): Promise<void> {
   );
 
   const items: NewItem[] = [];
+  /** 과목 안에서 같은 정답이 몇 번 나왔는지. 접속어 반복을 막는다 */
+  const answerCount = new Map<string, number>();
 
   for (const u of c.units) {
     const unitTerms = [...new Set(u.concepts.flatMap(extractTerms))];
@@ -94,6 +96,13 @@ async function seedSubject(c: SubjectCurriculum): Promise<void> {
 
       for (const b of worthAsking(blanks)) {
         const { stem, answer } = maskSentence(text, b);
+
+        // 같은 답이 계속 나오면 문장을 안 읽고 답만 적게 된다.
+        // 개념카드는 그대로 남으니 그 문장을 못 보게 되는 건 아니다.
+        const seen = answerCount.get(answer) ?? 0;
+        if (seen >= MAX_SAME_ANSWER) continue;
+        answerCount.set(answer, seen + 1);
+
         items.push({
           subject: c.subject,
           unitId: unitId(c.subject, u.order),
@@ -177,6 +186,18 @@ function buildAuthored(c: SubjectCurriculum, captureId: string, conceptText: str
  *     아이 시간을 쓰면서 아무것도 안 가르친다.
  */
 const SECOND_BLANK_MIN_SCORE = 0.45;
+
+/**
+ * 같은 정답을 몇 번까지 낼 것인가.
+ *
+ * 사회 응용 단계가 `…만들어지기 (   ) …` 형태로 **5문항 연속** 나온 적이 있다.
+ * 정답이 전부 `때문에` 였다. 그건 개념을 묻는 게 아니라 접속어 채우기 연습이고,
+ * 다섯 번째쯤이면 아이는 문장을 안 읽고 답만 적는다.
+ *
+ * 접속어 빈칸 자체는 SPEC 3.1의 3순위로 정당하다 — 문장의 뼈대를 이해했는지 드러난다.
+ * 문제는 반복이다. 그래서 규칙을 없애지 않고 같은 답의 등장 횟수만 묶는다.
+ */
+const MAX_SAME_ANSWER = 2;
 
 function worthAsking(blanks: BlankCandidate[]): BlankCandidate[] {
   if (blanks.length === 0) return [];

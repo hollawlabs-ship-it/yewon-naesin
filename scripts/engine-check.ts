@@ -69,6 +69,14 @@ test('정의문에서 용어를 뽑는다', () => {
   assert.ok(terms.includes('화성암'), '뽑힌 용어: ' + terms.join(','));
 });
 
+test('한 글자 용어에서 조사 이를 끌고 오지 않는다', () => {
+  // 여기서 뽑힌 용어는 빈칸 힌트로 들어가고, 힌트는 정의문보다 점수가 높다.
+  // blanks.ts 만 고치면 이쪽이 이겨서 정답이 그대로 "항이" 가 된다.
+  const terms = extractTerms('수나 문자의 곱으로만 이루어진 식을 항이라고 한다.');
+  assert.ok(terms.includes('항'), '뽑힌 용어: ' + terms.join(','));
+  assert.ok(!terms.includes('항이'), '조사가 붙었다: ' + terms.join(','));
+});
+
 /* ═════════════ 빈칸 선정 (SPEC 3.1) ═════════════ */
 
 section('engine/blanks');
@@ -160,6 +168,35 @@ test('영어는 한국어 조사를 빈칸으로 쓰지 않는다', () => {
     const w = text.slice(b.start, b.end);
     assert.ok(!/^(을|를|은|는|이|가|의|에|와|과|도)$/.test(w), '한국어 조사가 빈칸이 됐다: ' + w);
   }
+});
+
+test('정의문의 "이라고"에서 조사 이가 정답에 붙지 않는다', () => {
+  // 아이가 "항"이라고 쓰면 틀렸다는 말을 듣던 자리다.
+  const text = '수나 문자의 곱으로만 이루어진 식을 항이라고 한다.';
+  const blanks = findBlankCandidates(text, { subject: 'math' });
+  const picked = text.slice(blanks[0].start, blanks[0].end);
+  assert.equal(picked, '항', '정답에 조사가 붙었다: ' + picked);
+});
+
+test('받침 없는 말에서는 이를 떼지 않는다', () => {
+  // "비라고 한다"의 비 는 원래 받침이 없어 이라고 가 아니라 라고 를 쓴다.
+  // 규칙을 뒤집어 적용하면 멀쩡한 용어가 잘린다.
+  const text = '대기 중의 수증기가 응결해 떨어지는 것을 강수라고 한다.';
+  const blanks = findBlankCandidates(text, { subject: 'science' });
+  const picked = text.slice(blanks[0].start, blanks[0].end);
+  assert.equal(picked, '강수', '용어가 잘렸다: ' + picked);
+});
+
+test('빈칸 괄호가 줄바꿈으로 쪼개지지 않는다', () => {
+  // 폰에서 쓰는 앱이라 좁은 화면이 기본이다. 일반 공백이면
+  // "…물리적 (" / ")가 활발하다" 로 갈라진다.
+  const text = '암석이 잘게 부서지는 현상을 물리적 풍화라고 한다.';
+  const blanks = findBlankCandidates(text, { subject: 'science' });
+  const { stem } = maskSentence(text, blanks[0]);
+  const open = stem.indexOf('(');
+  const close = stem.indexOf(')');
+  assert.ok(open >= 0 && close > open, '괄호가 없다: ' + stem);
+  assert.ok(!/ /.test(stem.slice(open, close + 1)), '괄호 안에 줄바꿈 가능한 공백이 있다');
 });
 
 test('마스킹하면 답이 발문에서 사라진다', () => {

@@ -2,6 +2,7 @@
  * 텍스트 후처리. OCR 결과를 개념카드로 만들기 전에 거치는 단계.
  * 순수 함수만 둔다.
  */
+import { hasFinalConsonant } from '../engine/josa';
 
 /**
  * 문장 분리. 한국어 교과서 문체 기준 — "~이다.", "~한다." 로 끝난다.
@@ -40,8 +41,27 @@ const stripBullet = (s: string) => s.replace(/^\s*(?:[-•·▶◦*]|\d+[.)]|\([
  * 용어 후보 추출. 빈칸 선정(SPEC 3.1)과 오답 생성(SPEC 3.2)이 이 목록을 쓴다.
  * 완벽하지 않아도 된다 — 검수 큐에서 사람이 고칠 수 있다.
  */
+/**
+ * `이라고` 의 조사 쪽 `이` 를 뗀다.
+ *
+ * 최소 일치(`{2,20}?`)가 두 글자를 요구해서 **한 글자 용어**에서는 `이` 까지 딸려 온다:
+ *   `…식을 항이라고 한다.` → `항이`
+ * 여기서 뽑힌 용어는 빈칸 선정의 힌트로 들어가고 힌트는 정의문보다 점수가 높아서,
+ * blanks.ts 만 고치면 이쪽이 이겨서 정답이 그대로 `항이` 가 된다.
+ *
+ * 받침이 있으면 `이라고`, 없으면 `라고` 다. 그래서 앞 글자에 받침이 있을 때만 뗀다.
+ */
+function stripDefinitionYi(word: string): string {
+  if (!word.endsWith('이')) return word;
+  const stem = word.slice(0, -1);
+  if (!stem) return word;
+  return hasFinalConsonant(stem) === true ? stem : word;
+}
+
 export function extractTerms(sentence: string): string[] {
   const out = new Set<string>();
+  /** 정의문이 직접 지목한 용어. 한 글자여도 살린다 */
+  const defined = new Set<string>();
 
   // "X를 Y라고 한다/하며/부른다" 의 Y.
   // `라고 한다`만 잡으면 안 된다 — 교과서는 "…라고 하며, …" 로 문장을 잇는 경우가 아주 많고,
@@ -53,7 +73,11 @@ export function extractTerms(sentence: string): string[] {
   ]) {
     re.lastIndex = 0;
     let d: RegExpExecArray | null;
-    while ((d = re.exec(sentence))) out.add(d[1].trim());
+    while ((d = re.exec(sentence))) {
+      const term = stripDefinitionYi(d[1].trim());
+      out.add(term);
+      defined.add(term);
+    }
   }
 
   // "X란 ..." 의 X. \b 는 한글에서 경계로 잡히지 않으므로 전방탐색을 쓴다.
@@ -69,7 +93,9 @@ export function extractTerms(sentence: string): string[] {
   const SUFFIX = /([가-힣]{1,6}(?:현상|작용|반응|법칙|원리|에너지|운동|구조|기관|조직|세포|분자|원자|이온|농도|밀도|압력|전류|전압|저항|중력|부력|증발|응결|풍화|퇴적))/g;
   while ((m = SUFFIX.exec(sentence))) out.add(m[1]);
 
-  return [...out].filter((t) => t.length >= 2 && t.length <= 20);
+  // 한 글자는 대개 쓰레기 조각이라 버린다. 다만 정의문이 **대놓고 지목한** 용어는
+  // 한 글자여도 진짜다 (`…식을 항이라고 한다` 의 `항`). 그것만 남긴다.
+  return [...out].filter((t) => (defined.has(t) ? t.length >= 1 : t.length >= 2) && t.length <= 20);
 }
 
 /**
