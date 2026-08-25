@@ -7,7 +7,7 @@
  */
 import Anthropic from '@anthropic-ai/sdk';
 import * as FileSystem from 'expo-file-system';
-import { registerProvider, type OcrProvider, type RecognizeResult, type EmphasisRegion } from './index';
+import { registerProvider, type OcrProvider, type RecognizeInput, type RecognizeResult, type EmphasisRegion } from './index';
 import { getApiKey } from '../secure';
 
 const MODEL = 'claude-opus-5';
@@ -65,7 +65,18 @@ const RECOGNIZE_SCHEMA = {
   required: ['text', 'confidence', 'emphasisRegions', 'conceptCandidates', 'uncertainSpans'],
 } as const;
 
-const SYSTEM = `중학교 1학년 유인물·필기 사진을 읽어 학습용 개념 카드의 재료를 만든다.
+/**
+ * 문제집·기출은 **저작물**이다. 아이가 산 책이라도 그 문항을 우리 DB에 복제하면 안 된다
+ * (CLAUDE.md 규칙 2·9). 그래서 자료 종류에 따라 읽는 방식을 바꾼다:
+ *
+ *   유인물·필기·교과서 → 원문 그대로 옮긴다. 아이 자신의 자료이고, 시험은 여기서 나온다.
+ *   문제집·기출       → 문항을 옮기지 않는다. 무엇을 묻는 문제였는지(개념·유형)만 뽑는다.
+ *
+ * 이 구분이 없으면 "문제집 업로드"가 곧 문제집 복제가 된다.
+ */
+const COPY_VERBATIM: Array<RecognizeInput['sourceType']> = ['handout', 'notebook', 'textbook'];
+
+const SYSTEM_SOURCE = `중학교 1학년 유인물·필기 사진을 읽어 학습용 개념 카드의 재료를 만든다.
 
 지켜야 할 것:
 - 원문을 고쳐 쓰지 않는다. 맞춤법이 틀렸어도 그대로 옮긴다. 요약도 하지 않는다.
@@ -74,6 +85,26 @@ const SYSTEM = `중학교 1학년 유인물·필기 사진을 읽어 학습용 �
 - terms에는 그 문장이 가르치려는 용어만 넣는다. "경우", "때문", "사용" 같은 일반 명사는 넣지 않는다.
 - 글씨가 뭉개졌거나 잘렸으면 추측해서 채우지 말고 uncertainSpans에 표시하고 confidence를 낮춘다. 잘못 읽은 개념이 문제로 나가면 아이가 틀린 걸 외운다.
 - 좌표는 이미지 왼쪽 위를 (0,0)으로 하는 0~1 비율로 쓴다.`;
+
+const SYSTEM_WORKBOOK = `중학교 1학년 문제집·기출 지면을 읽어 학습용 개념 카드의 재료를 만든다.
+
+**문항을 옮겨 적지 않는다.** 이 자료는 저작물이다. 발문·선택지·지문을 그대로 복사하면 안 된다.
+대신 그 문항이 무엇을 묻고 있었는지를 우리 문장으로 다시 쓴다.
+
+지켜야 할 것:
+- text 에는 **개념 문장만** 넣는다. "다음 중 옳지 않은 것은?" 같은 발문이나 선택지를 넣지 않는다.
+- conceptCandidates 의 각 문장은 그 문항이 알고 있어야 풀리는 개념을 **평서문**으로 쓴다.
+  예) 문항이 "보일 법칙을 이용해 부피를 구하시오" 였다면
+      → "온도가 일정할 때 기체의 부피는 압력에 반비례한다."
+- 숫자·설정이 그 문항 고유의 것이면 넣지 않는다. 개념은 남기고 문제 상황은 버린다.
+- 같은 개념을 여러 문항이 물으면 한 문장으로 합친다. 몇 번 나왔는지는 emphasized 로 표시한다.
+- 별표·형광펜·"자주 나옴" 메모는 그대로 살린다. 어디에 걸렸는지가 중요하다.
+- 읽을 수 없으면 추측하지 말고 uncertainSpans 에 표시하고 confidence 를 낮춘다.
+- 좌표는 지면 왼쪽 위를 (0,0)으로 하는 0~1 비율로 쓴다.`;
+
+function systemFor(sourceType: RecognizeInput['sourceType']): string {
+  return COPY_VERBATIM.includes(sourceType) ? SYSTEM_SOURCE : SYSTEM_WORKBOOK;
+}
 
 let client: Anthropic | null = null;
 
@@ -93,9 +124,30 @@ const MEDIA_TYPE: Record<string, 'image/jpeg' | 'image/png' | 'image/webp'> = {
   webp: 'image/webp',
 };
 
+function extOf(uri: string) {
+  // 쿼리스트링·프래그먼트가 붙은 uri 가 들어온다 (웹 blob, content:// 등)
+  return uri.split(/[?#]/)[0].split('.').pop()?.toLowerCase() ?? '';
+}
+
 function mediaTypeOf(uri: string) {
-  const ext = uri.split('.').pop()?.toLowerCase() ?? 'jpg';
-  return MEDIA_TYPE[ext] ?? 'image/jpeg';
+  return MEDIA_TYPE[extOf(uri)] ?? 'image/jpeg';
+}
+
+export function isPdf(uri: string): boolean {
+  return extOf(uri) === 'pdf';
+}
+
+/**
+ * 첨부 블록 하나를 만든다.
+ *
+ * 문제집은 대개 PDF로 들어온다. Claude 는 PDF를 문서 블록으로 직접 읽으므로
+ * 기기에서 페이지를 이미지로 굽는 네이티브 모듈이 필요 없다 —
+ * Expo Go 에서 그대로 돈다는 뜻이다.
+ */
+function attachmentBlock(uri: string, data: string) {
+  return isPdf(uri)
+    ? ({ type: 'document', source: { type: 'base64', media_type: 'application/pdf', data } } as const)
+    : ({ type: 'image', source: { type: 'base64', media_type: mediaTypeOf(uri), data } } as const);
 }
 
 export class RecognizeRefused extends Error {
@@ -123,14 +175,14 @@ export const claudeVisionProvider: OcrProvider = {
       max_tokens: 16000,
       betas: ['server-side-fallback-2026-07-01'],
       fallbacks: 'default',
-      system: SYSTEM,
+      system: systemFor(input.sourceType),
       thinking: { type: 'adaptive' },
       output_config: { format: { type: 'json_schema', schema: RECOGNIZE_SCHEMA } },
       messages: [
         {
           role: 'user',
           content: [
-            { type: 'image', source: { type: 'base64', media_type: mediaTypeOf(input.localUri), data } },
+            attachmentBlock(input.localUri, data),
             {
               type: 'text',
               text:
@@ -138,7 +190,9 @@ export const claudeVisionProvider: OcrProvider = {
                 input.subject +
                 ' / 자료: ' +
                 input.sourceType +
-                '\n이 페이지를 읽고 개념 카드 재료를 만들어 줘.',
+                (isPdf(input.localUri)
+                  ? '\n이 문서를 읽고 개념 카드 재료를 만들어 줘. 문항은 옮기지 말고 개념만 남겨 줘.'
+                  : '\n이 페이지를 읽고 개념 카드 재료를 만들어 줘.'),
             },
           ],
         },

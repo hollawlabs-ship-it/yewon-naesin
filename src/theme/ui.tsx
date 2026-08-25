@@ -300,7 +300,13 @@ export function Chip({
   );
 }
 
-/** 작은 상태 배지. 누를 수 없다. */
+/**
+ * 작은 상태 배지. 누를 수 없다.
+ *
+ * ⚠ 세로로 쌓이는 자리(Row 밖)에 그냥 두면 기본 stretch 로 폭 전체를 채워 띠처럼 보인다.
+ *   그런 자리에서는 `<Row>` 로 감싸서 쓴다. 여기서 alignSelf 를 박아 두면 반대로
+ *   Row 안에 있는 대부분의 배지가 가운데 정렬을 잃는다.
+ */
 export function Badge({ label, tint = color.textMuted }: { label: string; tint?: string }) {
   return (
     <View style={[s.badge, { backgroundColor: tint + '1A' }]}>

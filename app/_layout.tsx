@@ -56,6 +56,7 @@ export default function RootLayout() {
             <Stack.Screen name="session/[subject]" options={{ title: '오늘의 학습', headerBackTitle: '홈' }} />
             <Stack.Screen name="session/done" options={{ headerShown: false, presentation: 'fullScreenModal' }} />
             <Stack.Screen name="review" options={{ title: '검수' }} />
+            <Stack.Screen name="upload" options={{ title: '문제집 올리기', headerBackTitle: '홈' }} />
           </Stack>
         )}
       </SafeAreaProvider>

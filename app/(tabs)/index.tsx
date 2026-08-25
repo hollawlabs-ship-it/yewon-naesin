@@ -83,7 +83,7 @@ export default function HomeScreen() {
           action={{ label: '과목 고르기', onPress: () => router.push('/intro') }}
         />
       ) : (
-        <SubjectCard data={active} daysToExam={daysToExam} />
+        <SubjectCard data={active} daysToExam={daysToExam} examMode={examMode} />
       )}
 
       <Spacer h={space.xl} />
@@ -102,6 +102,23 @@ export default function HomeScreen() {
             </T>
           </View>
           <Button label={capturesToday ? '더 찍기' : '찍기'} variant="secondary" onPress={() => router.push('/capture')} />
+        </Row>
+
+        <Spacer h={space.md} />
+        <Divider />
+        <Spacer h={space.md} />
+
+        {/* 문제집은 매일 하는 일이 아니라 탭에 두지 않는다. 찍기 옆에 조용히 둔다. */}
+        <Row justify="space-between">
+          <View style={{ flex: 1, paddingRight: space.md }}>
+            <T size="caption" tone="muted">
+              문제집 · 기출
+            </T>
+            <T size="micro" tone="faint" style={{ marginTop: space.xs }}>
+              PDF로 올리면 개념만 뽑아 정리해요
+            </T>
+          </View>
+          <Button label="올리기" variant="ghost" onPress={() => router.push('/upload')} />
         </Row>
 
         {reviewCount > 0 ? (
@@ -127,7 +144,15 @@ export default function HomeScreen() {
 
 /* ─────────────────── 과목 카드 ─────────────────── */
 
-function SubjectCard({ data, daysToExam }: { data: SubjectCardData; daysToExam: number | null }) {
+function SubjectCard({
+  data,
+  daysToExam,
+  examMode,
+}: {
+  data: SubjectCardData;
+  daysToExam: number | null;
+  examMode: boolean;
+}) {
   const { subject, progress, ratio, common, mine, total, clinicCount, today, doneToday } = data;
   const tint = SUBJECT_COLOR[subject];
   const minutes = Math.round(SUBJECT_BUDGET_SEC[subject] / 60);
@@ -178,16 +203,19 @@ function SubjectCard({ data, daysToExam }: { data: SubjectCardData; daysToExam: 
       ) : (
         <>
           <Spacer h={space.lg} />
+          {/* 시험대비 모드에서는 세션이 잠금을 무시하고 범위 전체를 돈다 (SPEC 7).
+              그런데 사다리는 계속 자물쇠를 달고 있어서, 바로 위 D-day 카드의
+              "단계 잠금 없이 범위 전체를 돌아요"와 같은 화면에서 서로 어긋났다. */}
           <LevelLadder
             level={progress.level}
-            appliedUnlocked={progress.appliedUnlocked}
-            advancedUnlocked={progress.advancedUnlocked}
+            appliedUnlocked={examMode || progress.appliedUnlocked}
+            advancedUnlocked={examMode || progress.advancedUnlocked}
           />
 
           <Spacer h={space.md} />
           <ProgressBar value={ratio} tint={LEVEL_COLOR[progress.level]} />
           <T size="micro" tone="faint" style={{ marginTop: space.sm }}>
-            {progress.nextStepLabel}
+            {examMode ? '시험 기간이라 응용·심화까지 함께 나와요.' : progress.nextStepLabel}
           </T>
 
           {mine === 0 ? (

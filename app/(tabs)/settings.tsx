@@ -283,7 +283,7 @@ export default function SettingsScreen() {
           onPress={() =>
             confirmDestructive({
               title: '예시 데이터 지우기',
-              message: '첫 실행 때 넣은 과학 예시 문장과 문항을 지울까요? 직접 찍은 자료는 그대로 남아요.',
+              message: '첫 실행 때 넣은 다섯 과목의 예시 문장과 문항을 지울까요? 직접 찍은 자료는 그대로 남아요.',
               confirmLabel: '지우기',
               onConfirm: async () => {
                 await clearSeed();

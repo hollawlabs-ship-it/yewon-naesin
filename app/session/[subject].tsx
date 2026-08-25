@@ -20,7 +20,14 @@ import {
 } from '../../src/theme/tokens';
 import { Badge, Button, Card, Divider, Empty, Eyebrow, Field, Row, Spacer, StepDots, T } from '../../src/theme/ui';
 import { useSession } from '../../src/store/useSession';
-import type { Choice, SubjectKey } from '../../src/types';
+import type { Choice, ItemFormat, SubjectKey } from '../../src/types';
+
+/** 답 칸이 무엇을 받는 칸인지 말해 준다. 유형마다 적는 것이 다르다. */
+const ANSWER_HINT: Partial<Record<ItemFormat, string>> = {
+  blank: '괄호에 들어갈 말',
+  short: '답',
+  step: '푼 과정과 답을 적어요',
+};
 
 export default function SessionScreen() {
   const params = useLocalSearchParams<{ subject: string; clinic?: string; dte?: string }>();
@@ -130,6 +137,11 @@ export default function SessionScreen() {
   if (!item) return null;
 
   const isMc = item.format === 'mc_correct' || item.format === 'mc_incorrect';
+  // 과목이 다섯이 되면서 괄호넣기 말고도 단답(short)·서술형(step)이 세션에 나온다.
+  // 셋을 같은 한 줄짜리 칸에 "괄호에 들어갈 말"로 받으면, 서술형에서 무엇을 적어야
+  // 하는지 알 수 없고 줄이 넘어가면 앞이 안 보인다.
+  const isEssay = item.format === 'step';
+  const answerHint = isEssay ? ANSWER_HINT.step : (ANSWER_HINT[item.format] ?? ANSWER_HINT.short);
 
   return (
     <ScrollView
@@ -168,12 +180,14 @@ export default function SessionScreen() {
         />
       ) : (
         <Field
+          key={item.id}
           value={typed}
           onChangeText={setTyped}
-          placeholder="괄호에 들어갈 말"
+          placeholder={answerHint}
+          multiline={isEssay}
           autoFocus
           state={s.feedback ? (s.feedback.correct ? 'correct' : 'wrong') : 'idle'}
-          onSubmitEditing={() => void s.submitBlank(typed)}
+          onSubmitEditing={isEssay ? undefined : () => void s.submitBlank(typed)}
         />
       )}
 
@@ -341,7 +355,12 @@ function Feedback({
         </Animated.View>
 
         <View style={{ flex: 1 }}>
-          {cause ? <Badge label={CAUSE_LABEL[cause as keyof typeof CAUSE_LABEL] ?? cause} tint={tint} /> : null}
+          {/* Row 로 감싸지 않으면 배지가 카드 폭 전체로 늘어나 원인 라벨이 아니라 띠로 보인다 */}
+          {cause ? (
+            <Row>
+              <Badge label={CAUSE_LABEL[cause as keyof typeof CAUSE_LABEL] ?? cause} tint={tint} />
+            </Row>
+          ) : null}
           <T size="body" style={{ marginTop: cause ? space.sm : 0, lineHeight: 22 }}>
             {explanation}
           </T>

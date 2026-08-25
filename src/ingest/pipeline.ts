@@ -214,7 +214,7 @@ async function buildFromRecognition(
         stem: '다음 중 옳은 것은?',
         choices: mc.choices,
         answer: mc.answerId,
-        solutionSteps: Object.values(mc.explanations),
+        solutionSteps: stepsInChoiceOrder(mc),
         sourceType: input.sourceType,
         sourceCaptureId: captureId,
         emphasisScore: 0,
@@ -232,7 +232,7 @@ async function buildFromRecognition(
         stem: '다음 중 옳지 않은 것은?',
         choices: mcIncorrect.choices,
         answer: mcIncorrect.answerId,
-        solutionSteps: Object.values(mcIncorrect.explanations),
+        solutionSteps: stepsInChoiceOrder(mcIncorrect),
         sourceType: input.sourceType,
         sourceCaptureId: captureId,
         emphasisScore: 0,
@@ -242,4 +242,17 @@ async function buildFromRecognition(
 
   if (items.length) await insertItems(items);
   return { conceptCardCount: cardCount, itemCount: items.length };
+}
+
+/**
+ * 해설을 **선택지가 화면에 나오는 순서 그대로** 늘어놓는다.
+ *
+ * 세션 화면은 `solutionSteps[선택지 index]` 를 그 선택지의 해설로 읽는다
+ * (`src/store/useSession.ts` 의 findChoiceExplanation).
+ * 그런데 `buildMcCorrect`/`buildMcIncorrect` 는 선택지를 섞어서 돌려주고
+ * 해설은 id(c0·c1…)로 담아 준다. `Object.values` 로 꺼내면 섞기 전 순서가 나와서,
+ * 아이가 ②를 골랐는데 ③의 해설을 읽는 일이 생긴다. id 로 맞춰 꺼낸다.
+ */
+function stepsInChoiceOrder(built: { choices: Array<{ id: string }>; explanations: Record<string, string> }): string[] {
+  return built.choices.map((c) => built.explanations[c.id] ?? '');
 }

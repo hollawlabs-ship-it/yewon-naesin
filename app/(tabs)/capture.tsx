@@ -4,7 +4,7 @@
  * 3분 안에 끝나야 하는 화면이다. 하교 후 지친 상태에서 쓰는 화면이라
  * 선택지를 늘리지 않는다: 찍고 → 과목 확인 → 저장. 끝.
  */
-import React, { useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Image, Linking, Platform, Pressable, View } from 'react-native';
 import { CameraView, useCameraPermissions } from 'expo-camera';
 import { router } from 'expo-router';
@@ -25,6 +25,21 @@ const SOURCE_LABEL: Record<Capture['sourceType'], string> = {
   past_exam: '기출',
 };
 
+/**
+ * 직접 입력 칸의 예시. 고른 과목에 맞춰 보여 준다.
+ *
+ * 과목이 과학 하나였을 때는 화성암 예시 하나로 충분했지만, 국어 유인물을 찍은 아이에게
+ * 암석 예시를 보여주면 "여기에 무엇을 적으라는 건지" 한 번 더 생각하게 만든다.
+ * 3분 안에 끝나야 하는 화면에서 그 한 번이 캡처를 미루게 한다.
+ */
+const EXAMPLE_TEXT: Record<SubjectKey, string> = {
+  korean: '예)\n말의 뜻을 구별해 주는 소리의 가장 작은 단위를 ==음운==이라고 한다.\n문장에서 동작이나 상태를 나타내는 말을 서술어라고 한다.',
+  math: '예)\n두 자연수의 공약수 중에서 가장 큰 수를 ==최대공약수==라고 한다.\n등식의 한 변에 있는 항을 부호를 바꾸어 옮기는 것을 이항이라고 한다.',
+  english: '예)\n조동사 뒤에는 언제나 ==동사원형==을 쓴다.\n주어가 3인칭 단수이고 현재시제이면 동사에 -s 를 붙인다.',
+  social: '예)\n본초 자오선을 기준으로 동서 위치를 나타낸 좌표를 ==경도==라고 한다.\n지구 내부의 힘이 지표를 높고 험하게 만드는 작용을 융기라고 한다.',
+  science: '예)\n마그마가 식어서 굳어진 암석을 ==화성암==이라고 한다.\n퇴적물이 굳어진 암석을 퇴적암이라고 한다.',
+};
+
 type Phase = 'shoot' | 'label' | 'saving' | 'saved';
 
 export default function CaptureScreen() {
@@ -34,7 +49,7 @@ export default function CaptureScreen() {
 
   const [phase, setPhase] = useState<Phase>('shoot');
   const [photoUri, setPhotoUri] = useState<string | null>(null);
-  const [subject, setSubject] = useState<SubjectKey>(settings.activeSubject ?? 'science');
+  const [subject, setSubject] = useState<SubjectKey>(settings.activeSubject ?? ALL_SUBJECTS[0]);
   const [facing, setFacing] = useState<'back' | 'front'>('back');
   const [busy, setBusy] = useState(false);
   const [sourceType, setSourceType] = useState<Capture['sourceType']>('handout');
@@ -43,6 +58,15 @@ export default function CaptureScreen() {
   const [error, setError] = useState<string | null>(null);
 
   const usingVision = settings.ocrProvider === 'claude_vision';
+
+  // 탭 화면은 한 번 뜨면 계속 살아 있다. 그래서 홈에서 과목을 바꿔도 여기 기본값은
+  // 처음 뜰 때 과목 그대로 남아, 국어 유인물이 과학으로 저장되는 일이 생긴다.
+  // 아직 찍기 전(shoot)일 때만 따라가게 한다 — 라벨 화면에서 손으로 고른 값은 지키다.
+  useEffect(() => {
+    if (phase !== 'shoot') return;
+    if (!settings.activeSubject) return;
+    setSubject(settings.activeSubject);
+  }, [settings.activeSubject, phase]);
 
   const shoot = async () => {
     if (busy) return;
@@ -276,7 +300,7 @@ export default function CaptureScreen() {
             value={text}
             onChangeText={setText}
             multiline
-            placeholder={'예)\n마그마가 식어서 굳어진 암석을 ==화성암==이라고 한다.\n퇴적물이 굳어진 암석을 퇴적암이라고 한다.'}
+            placeholder={EXAMPLE_TEXT[subject]}
             state={error ? 'wrong' : 'idle'}
           />
           <T size="micro" tone="faint" style={{ marginTop: space.sm }}>
