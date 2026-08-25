@@ -30,9 +30,14 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      # Pages 가 꺼져 있으면 여기서 켠다. 이게 없으면 빌드는 다 되고
-      # deploy-pages 단계에서만 죽는다 (Pages site 가 없어서).
+      # Pages 가 꺼져 있으면 여기서 켠다.
+      #
+      # continue-on-error 인 이유: 이 단계는 저장소 권한에 달려 있어서 실패할 수 있다
+      # (Settings → Actions → Workflow permissions 가 읽기 전용이면 못 켠다).
+      # 그때 빌드까지 같이 죽이면 아무것도 안 남는다 — 켜는 데 실패하더라도
+      # 빌드와 아티팩트는 끝까지 가고, 배포 단계에서만 걸리게 둔다.
       - uses: actions/configure-pages@v5
+        continue-on-error: true
         with:
           enablement: true
 
