@@ -3,7 +3,10 @@
 # 실기기 없이 화면을 확인하려고 만든 경로다. 실제 사용 기기는 iOS/Android 이고,
 # 웹에서는 expo-sqlite 대신 sql.js(wasm)가 돈다 (src/db/sqlite.web.ts).
 #
-# 켜는 법: 저장소 Settings → Pages → Source 를 "GitHub Actions" 로 바꾼다.
+# Pages 활성화는 이 워크플로가 알아서 한다 (configure-pages 의 enablement).
+# 전에는 사람이 Settings → Pages 를 먼저 눌러야 했고, 안 누른 상태에서는
+# 빌드가 전부 성공한 뒤 deploy-pages 단계만 실패했다 — 4회 연속 그렇게 죽었다.
+# 빌드 성공 로그 때문에 배포된 줄 알기 쉬운 실패라 더 나빴다.
 name: deploy-web
 
 on:
@@ -26,6 +29,12 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+
+      # Pages 가 꺼져 있으면 여기서 켠다. 이게 없으면 빌드는 다 되고
+      # deploy-pages 단계에서만 죽는다 (Pages site 가 없어서).
+      - uses: actions/configure-pages@v5
+        with:
+          enablement: true
 
       - uses: actions/setup-node@v4
         with:
