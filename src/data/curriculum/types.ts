@@ -70,6 +70,40 @@ export interface AuthoredItem {
   truthBasis?: 'computed' | 'concept';
 }
 
+/**
+ * 수학 계산 문항의 원본 (SPEC 4, `scripts/verify_variant.py`).
+ *
+ * 수학 기초는 용어 괄호넣기가 아니라 **계산 문제**여야 한다. `항` 을 빈칸으로 뚫는 건
+ * 수학을 배우는 방식이 아니다. 그래서 수학만 템플릿에서 문항을 뽑는다.
+ *
+ * 숫자는 사람이 적지 않는다. 파라미터 범위와 제약을 적으면 SymPy 가 값을 뽑고,
+ * **직접 풀어서** 답과 풀이 단계를 만든다 (규칙 3). 통과 못 한 것은 앱에 실리지 않는다.
+ */
+export interface MathTemplate {
+  id: string;
+  /** 어느 단원인지 — `CurriculumUnit.order` */
+  unitOrder: number;
+  /** 발문에 보일 식. 파라미터는 `{a}` 꼴 */
+  pattern: string;
+  /** SymPy 가 계산할 식. 예: `Eq(a*x + b, c)` */
+  expression: string;
+  /** 구할 미지수. 예: `x` */
+  solveFor: string;
+  params: Record<string, { range: [number, number]; exclude?: number[] }>;
+  /** 전부 참이어야 통과. 분모 0·분수해 배제 등 */
+  constraints?: string[];
+  difficulty: 'basic' | 'applied' | 'advanced';
+  /**
+   * 풀이 과정. 한 줄에 한 단계.
+   *
+   * **답만 주면 아이는 왜 그렇게 되는지 모른다.** 이항·정리·나누기를 단계로 보여준다.
+   * `{a}` 같은 파라미터와 `{answer}` 를 쓸 수 있다.
+   */
+  solutionTemplate: string[];
+  /** 이 템플릿에서 몇 문항을 뽑을지 */
+  samples?: number;
+}
+
 export interface CurriculumUnit {
   /** 대단원 → 소단원 */
   path: string[];
@@ -84,6 +118,16 @@ export interface CurriculumUnit {
    * 괄호넣기가 여기서 자동으로 만들어지므로, 한 문장에 개념 하나만 담는다.
    */
   concepts: string[];
+
+  /**
+   * 수학 전용 — 개념의 **공식 표현**.
+   *
+   * 수학에서 정의는 말이 아니라 식이다. `일차방정식은 …인 방정식이다` 만 있으면
+   * 아이는 그 말을 외우고도 식을 못 세운다. 개념카드에 식을 같이 보여준다.
+   *
+   * `concepts[i]` 와 같은 순서로 짝지어진다. 식이 없는 개념은 빈 문자열.
+   */
+  formulas?: string[];
 }
 
 export interface SubjectCurriculum {
@@ -95,4 +139,11 @@ export interface SubjectCurriculum {
   units: CurriculumUnit[];
   /** 기초를 통과했을 때 열릴 응용·심화 문항 */
   authored: AuthoredItem[];
+  /**
+   * 수학 전용 — 계산 문항 템플릿 (SPEC 4).
+   *
+   * 여기 적힌 것은 **원본**이다. 앱이 쓰는 것은 이걸 SymPy 로 돌려 나온
+   * `curriculum/math.verified.json` 이다. 템플릿을 고치면 `npm run build:math` 를 다시 돌린다.
+   */
+  templates?: MathTemplate[];
 }

@@ -21,10 +21,15 @@
  *   계산한 수다. 정답도 오답도 verify_variant.py 가 만든 값 그대로 쓴다
  *   (sign_error / off_by_one — src/engine/distractors.ts 의 mathDistractors 와 같은 규칙).
  *
+ * ⚠ 수학은 정의가 말이 아니라 식이다.
+ *   개념에는 `formulas` 로 공식을 나란히 붙였고(concepts[i] 와 같은 순서),
+ *   기초 문항은 용어 괄호넣기가 아니라 아래 `TEMPLATES` 의 계산 문항이 대신한다.
+ *   계산 절차는 개념카드가 아니라 `solutionTemplate`·`solutionSteps` 에 들어간다.
+ *
  * ⚠ 발문의 수식은 LaTeX 렌더러가 아직 없으므로 화면에 그대로 보이는 평문으로 썼다.
  *   렌더러가 들어오면 $...$ 로 감싸는 작업이 필요하다 (types/index.ts 의 Item.stem 참고).
  */
-import type { AuthoredItem, CurriculumUnit, SubjectCurriculum } from './types';
+import type { AuthoredItem, CurriculumUnit, MathTemplate, SubjectCurriculum } from './types';
 
 /* ─────────────────── 단원과 개념 ─────────────────── */
 
@@ -39,6 +44,13 @@ const UNITS: CurriculumUnit[] = [
       '두 자연수의 공약수 중에서 가장 큰 수를 최대공약수라고 한다.',
       '두 자연수의 공배수 중에서 가장 작은 수를 최소공배수라고 한다.',
     ],
+    /** concepts[i] 와 같은 순서. 식이 없는 개념은 빈 문자열 */
+    formulas: [
+      '',
+      'N = a^m × b^n (a, b 는 서로 다른 소수)',
+      'A = 2^a × 3^b, B = 2^c × 3^d 일 때 G = 2^min(a,c) × 3^min(b,d)',
+      'L = 2^max(a,c) × 3^max(b,d), A × B = G × L',
+    ],
   },
   {
     path: ['I. 수와 연산', '2. 정수와 유리수'],
@@ -49,6 +61,13 @@ const UNITS: CurriculumUnit[] = [
       '분모와 분자가 정수인 분수로 나타낼 수 있는 수를 유리수라고 한다.',
       '수직선 위에서 원점으로부터 어떤 수에 대응하는 점까지의 거리를 그 수의 절댓값이라고 한다.',
       '곱하여 1이 되는 두 수에서 한 수를 다른 수의 역수라고 한다.',
+    ],
+    /** concepts[i] 와 같은 순서. 식이 없는 개념은 빈 문자열 */
+    formulas: [
+      '…, -3, -2, -1, 0, +1, +2, +3, …',
+      'a/b (a, b 는 정수, b ≠ 0)',
+      '|a| = a (a ≥ 0), |a| = -a (a < 0)',
+      'a × 1/a = 1 (a ≠ 0)',
     ],
   },
   {
@@ -61,6 +80,13 @@ const UNITS: CurriculumUnit[] = [
       '문자와 차수가 각각 같은 두 항을 동류항이라고 한다.',
       '차수가 1인 다항식을 일차식이라고 한다.',
     ],
+    /** concepts[i] 와 같은 순서. 식이 없는 개념은 빈 문자열 */
+    formulas: [
+      'ax = a × x (수와 문자의 곱)',
+      'ax 에서 a 가 x 의 계수',
+      'ax + bx = (a + b)x',
+      'ax + b (a ≠ 0)',
+    ],
   },
   {
     path: ['II. 문자와 식', '2. 일차방정식'],
@@ -71,6 +97,13 @@ const UNITS: CurriculumUnit[] = [
       '미지수에 어떤 값을 대입해도 항상 참이 되는 등식을 항등식이라고 한다.',
       '등식의 한 변에 있는 항을 부호를 바꾸어 다른 변으로 옮기는 것을 이항이라고 한다.',
       '모든 항을 좌변으로 옮겨 정리했을 때 좌변이 일차식이 되는 방정식을 일차방정식이라고 한다.',
+    ],
+    /** concepts[i] 와 같은 순서. 식이 없는 개념은 빈 문자열 */
+    formulas: [
+      'ax + b = c (x 의 값에 따라 참 또는 거짓)',
+      '모든 x 에서 ax + b = cx + d 이면 a = c, b = d',
+      'a + b = c ⇔ a = c - b',
+      'ax + b = 0 (a ≠ 0), x = -b/a',
     ],
   },
   {
@@ -84,6 +117,14 @@ const UNITS: CurriculumUnit[] = [
       '정비례 관계를 나타내는 그래프는 원점을 지나는 직선이다.',
       '반비례 관계를 나타내는 그래프는 좌표축에 가까워지지만 만나지 않는 한 쌍의 곡선이다.',
     ],
+    /** concepts[i] 와 같은 순서. 식이 없는 개념은 빈 문자열 */
+    formulas: [
+      '제1사분면 (+, +), 제2사분면 (-, +), 제3사분면 (-, -), 제4사분면 (+, -)',
+      'y = ax (a ≠ 0), y/x = a 로 일정',
+      'y = a/x (a ≠ 0), xy = a 로 일정',
+      'y = ax 의 그래프 — 원점을 지나는 직선',
+      'y = a/x 의 그래프 — 좌표축에 한없이 가까워지는 한 쌍의 곡선',
+    ],
   },
   {
     path: ['IV. 기본 도형', '1. 기본 도형과 작도'],
@@ -95,6 +136,13 @@ const UNITS: CurriculumUnit[] = [
       '눈금 없는 자와 컴퍼스만을 사용하여 도형을 그리는 것을 작도라고 한다.',
       '삼각형은 가장 긴 변의 길이가 나머지 두 변의 길이의 합보다 짧을 때에만 만들어진다.',
     ],
+    /** concepts[i] 와 같은 순서. 식이 없는 개념은 빈 문자열 */
+    formulas: [
+      'AM = MB = 1/2 × AB',
+      '∠a = ∠c (맞꼭지각), ∠a + ∠b = 180°',
+      '',
+      'a ≤ b ≤ c 일 때 c < a + b',
+    ],
   },
   {
     path: ['V. 평면도형과 입체도형', '1. 부채꼴과 입체도형의 성질'],
@@ -105,6 +153,13 @@ const UNITS: CurriculumUnit[] = [
       '원에서 두 반지름과 호로 둘러싸인 도형을 부채꼴이라고 한다.',
       '한 원에서 부채꼴의 호의 길이는 중심각의 크기에 정비례한다.',
       '한 직선을 축으로 하여 평면도형을 한 바퀴 돌릴 때 생기는 입체도형을 회전체라고 한다.',
+    ],
+    /** concepts[i] 와 같은 순서. 식이 없는 개념은 빈 문자열 */
+    formulas: [
+      'n각형의 대각선의 총 개수 = n(n - 3)/2',
+      '부채꼴의 넓이 S = 1/2 × r × l (r 은 반지름, l 은 호의 길이)',
+      'l = 2πr × x/360, S = πr² × x/360 (x 는 중심각)',
+      '',
     ],
   },
 ];
@@ -496,12 +551,349 @@ const AUTHORED: AuthoredItem[] = [
   },
 ];
 
+/* ─────────────────── 계산 문항 템플릿 ───────────────────
+ *
+ * 수학 기초는 용어 괄호넣기가 아니라 **계산 문제**다. `항` 을 빈칸으로 뚫으면
+ * 아이는 그 말을 외우고도 식을 하나도 못 푼다.
+ *
+ * 여기에 숫자를 적지 않는다. 범위(`params`)와 제약(`constraints`)만 적으면
+ * SymPy 가 값을 뽑아 **직접 풀어서** 답과 풀이 단계를 만든다 (CLAUDE.md 규칙 3).
+ * 통과하지 못한 템플릿은 `npm run build:math` 에서 걸러져 앱에 실리지 않는다.
+ *
+ * `constraints` 로 정수 해만 남긴다. 중1 기초에서 분수 해는 응용 이상이다.
+ *
+ * `solutionTemplate` 은 답이 아니라 **과정**이다. 이항 → 정리 → 나누기를
+ * 한 줄에 한 단계씩 적는다. 답만 주면 아이는 왜 그렇게 되는지 모른다.
+ *
+ * 조사에 주의한다. 숫자 뒤에 은/는·이/가·을/를·와/과 를 붙이면 값에 따라
+ * `3 를`, `7 과` 같은 틀린 조사가 나온다. 값이 들어가는 자리 뒤에는 조사를
+ * 두지 않거나 형태가 변하지 않는 `에`, `도`, `부터` 만 쓴다.
+ *
+ * 이 리터럴은 scripts/build-math-items.mjs 가 정규식으로 읽는다. 이름(`TEMPLATES`)과
+ * 형태를 바꾸지 말 것. 값은 리터럴만 쓰고 변수·계산식을 넣지 않는다.
+ */
+
+const TEMPLATES: MathTemplate[] = [
+  /* ── I-1. 소인수분해 ── */
+  {
+    id: 'gcd_basic',
+    unitOrder: 1,
+    pattern: '두 수 {a}, {b} 의 최대공약수를 구하시오.',
+    expression: 'Eq(x, gcd(a, b))',
+    solveFor: 'x',
+    params: { a: { range: [10, 99] }, b: { range: [10, 99] } },
+    constraints: ['gcd(a, b) >= 3', 'Mod(a, b) != 0', 'Mod(b, a) != 0'],
+    difficulty: 'basic',
+    solutionTemplate: [
+      '두 수를 각각 소인수분해한다.',
+      '{a} 에도 있고 {b} 에도 있는 소인수만 골라 모두 곱한다.',
+      '최대공약수는 {answer} 이다.',
+      '구한 수로 두 수를 나누어 보면 나머지가 모두 0 이어야 한다.',
+    ],
+  },
+  {
+    id: 'lcm_applied',
+    unitOrder: 1,
+    pattern: '두 수 {a}, {b} 의 최소공배수를 구하시오.',
+    expression: 'Eq(x, lcm(a, b))',
+    solveFor: 'x',
+    params: { a: { range: [4, 24] }, b: { range: [4, 24] } },
+    constraints: ['gcd(a, b) > 1', 'Mod(a, b) != 0', 'Mod(b, a) != 0'],
+    difficulty: 'applied',
+    solutionTemplate: [
+      '두 수를 각각 소인수분해한다.',
+      '나온 소인수를 모두 모으되 같은 소인수는 지수가 큰 쪽 하나만 남겨 곱한다.',
+      '최소공배수는 {answer} 이다.',
+      '두 수를 그냥 곱한 값도 공배수이기는 하지만 가장 작은 공배수가 아니다.',
+    ],
+  },
+
+  /* ── I-2. 정수와 유리수 ── */
+  {
+    id: 'int_add_basic',
+    unitOrder: 2,
+    pattern: '다음을 계산하시오. {a} + {b}',
+    expression: 'Eq(x, a + b)',
+    solveFor: 'x',
+    params: { a: { range: [-9, 9], exclude: [0] }, b: { range: [-9, 9], exclude: [0] } },
+    constraints: ['a*b < 0'],
+    difficulty: 'basic',
+    solutionTemplate: [
+      '부호가 서로 다른 두 수의 덧셈이다.',
+      '두 수의 절댓값의 차를 먼저 구한다.',
+      '절댓값이 더 큰 수의 부호를 그 차 앞에 붙인다.',
+      '{a} + {b} = {answer}',
+    ],
+  },
+  {
+    id: 'int_mul_applied',
+    unitOrder: 2,
+    pattern: '다음을 계산하시오. {a} × ({b} + {c})',
+    expression: 'Eq(x, a*(b + c))',
+    solveFor: 'x',
+    params: {
+      a: { range: [-9, -2] },
+      b: { range: [-9, 9], exclude: [0] },
+      c: { range: [-9, 9], exclude: [0] },
+    },
+    constraints: ['b + c != 0'],
+    difficulty: 'applied',
+    solutionTemplate: [
+      '괄호가 있으므로 괄호 안을 먼저 계산한다.',
+      '{b} + {c} 의 값을 구한다.',
+      '{a} 에 그 값을 곱한다. 부호가 다른 두 수의 곱은 음수, 부호가 같은 두 수의 곱은 양수이다.',
+      '{a} × ({b} + {c}) = {answer}',
+      '괄호 안을 계산하기 전에 앞의 수를 괄호 안의 한 항에만 곱하면 안 된다.',
+    ],
+  },
+
+  /* ── II-1. 문자의 사용과 식의 계산 ── */
+  {
+    id: 'subst_basic',
+    unitOrder: 3,
+    pattern: 'x = {p} 일 때 {a}x + {b} 의 값을 구하시오.',
+    expression: 'Eq(y, a*p + b)',
+    solveFor: 'y',
+    params: {
+      p: { range: [-9, 9], exclude: [0] },
+      a: { range: [2, 9] },
+      b: { range: [-9, 9], exclude: [0] },
+    },
+    difficulty: 'basic',
+    solutionTemplate: [
+      '{p} 값을 x 자리에 대입한다. 음수를 대입할 때는 반드시 괄호로 묶는다.',
+      '먼저 {a} × ({p}) 곱셈부터 한다.',
+      '남은 상수항을 더한다. 상수항이 음수면 그만큼 빼는 것과 같다.',
+      '{a}x + {b} = {answer}',
+    ],
+  },
+  {
+    id: 'dist_applied',
+    unitOrder: 3,
+    pattern: 'x = {p} 일 때 {a}(x - {b}) 의 값을 구하시오.',
+    expression: 'Eq(y, a*(p - b))',
+    solveFor: 'y',
+    params: {
+      p: { range: [-9, 9], exclude: [0] },
+      a: { range: [2, 9] },
+      b: { range: [1, 9] },
+    },
+    difficulty: 'applied',
+    solutionTemplate: [
+      '괄호 안을 먼저 계산한다. x 자리에 {p} 값을 넣으면 괄호 안은 ({p}) - {b} 꼴이 된다.',
+      '{a} 에 괄호 안의 값을 곱한다.',
+      '{a}(x - {b}) = {answer}',
+      '괄호를 먼저 풀어 계산해도 결과는 같다. 괄호 앞의 수는 괄호 안 두 항 모두에 곱해진다.',
+    ],
+  },
+  {
+    id: 'pow_advanced',
+    unitOrder: 3,
+    pattern: 'x = {p} 일 때 x^2 + {a}x + {b} 의 값을 구하시오.',
+    expression: 'Eq(y, p**2 + a*p + b)',
+    solveFor: 'y',
+    params: {
+      p: { range: [-9, -1] },
+      a: { range: [2, 9] },
+      b: { range: [-9, 9], exclude: [0] },
+    },
+    difficulty: 'advanced',
+    solutionTemplate: [
+      '{p} 값을 x 자리에 대입한다. 음수를 제곱할 때는 반드시 괄호로 묶는다.',
+      '먼저 ({p})^2 값을 구한다. 음수의 제곱은 양수가 된다.',
+      '다음으로 {a} × ({p}) 값을 구한다.',
+      '마지막에 상수항까지 더한다.',
+      'x^2 + {a}x + {b} = {answer}',
+    ],
+  },
+
+  /* ── II-2. 일차방정식 ── */
+  {
+    id: 'linear_basic',
+    unitOrder: 4,
+    pattern: '일차방정식 {a}x + {b} = {c} 의 해를 구하시오.',
+    expression: 'Eq(a*x + b, c)',
+    solveFor: 'x',
+    params: {
+      a: { range: [2, 9] },
+      b: { range: [-9, 9], exclude: [0] },
+      c: { range: [-9, 9] },
+    },
+    constraints: ['Mod(c - b, a) == 0'],
+    difficulty: 'basic',
+    solutionTemplate: [
+      '상수항을 우변으로 이항한다. 이항하면 부호가 바뀐다.',
+      '{a}x = {c} - ({b})',
+      '우변을 정리한 뒤 양변을 x 의 계수로 나눈다.',
+      'x = {answer}',
+      '구한 값을 원래 식에 도로 넣어 좌변과 우변이 같은지 확인한다.',
+    ],
+  },
+  {
+    id: 'linear_both_applied',
+    unitOrder: 4,
+    pattern: '일차방정식 {a}x + {b} = {c}x + {d} 의 해를 구하시오.',
+    expression: 'Eq(a*x + b, c*x + d)',
+    solveFor: 'x',
+    params: {
+      a: { range: [3, 9] },
+      b: { range: [-9, 9], exclude: [0] },
+      c: { range: [1, 5] },
+      d: { range: [-9, 9], exclude: [0] },
+    },
+    constraints: ['a != c', 'Mod(d - b, a - c) == 0'],
+    difficulty: 'applied',
+    solutionTemplate: [
+      '미지수가 있는 항은 좌변으로, 상수항은 우변으로 이항한다.',
+      '{a}x - {c}x = {d} - ({b})',
+      '좌변과 우변을 각각 정리한다.',
+      '양변을 x 의 계수로 나눈다.',
+      'x = {answer}',
+    ],
+  },
+  {
+    id: 'linear_frac_advanced',
+    unitOrder: 4,
+    pattern: '일차방정식 ({a}x - {b})/{d} = {c} 의 해를 구하시오.',
+    expression: 'Eq((a*x - b)/d, c)',
+    solveFor: 'x',
+    params: {
+      a: { range: [2, 6] },
+      b: { range: [1, 9] },
+      c: { range: [1, 9] },
+      d: { range: [2, 5] },
+    },
+    constraints: ['Mod(c*d + b, a) == 0'],
+    difficulty: 'advanced',
+    solutionTemplate: [
+      '양변에 분모를 곱하여 분수를 없앤다.',
+      '{a}x - {b} = {c} × {d}',
+      '우변을 계산한 뒤 상수항을 우변으로 이항한다.',
+      '양변을 x 의 계수로 나눈다.',
+      'x = {answer}',
+      '분모를 곱할 때 우변에도 똑같이 곱해야 한다. 한쪽에만 곱하면 등식이 깨진다.',
+    ],
+  },
+
+  /* ── III-1. 좌표평면과 정비례·반비례 ── */
+  {
+    id: 'propto_basic',
+    unitOrder: 5,
+    pattern: 'y 가 x 에 정비례하고 x = {p} 일 때 y = {q} 이다. x = {r} 일 때 y 의 값을 구하시오.',
+    expression: 'Eq(k*p, q*r)',
+    solveFor: 'k',
+    params: {
+      p: { range: [2, 9] },
+      q: { range: [-24, 24], exclude: [0] },
+      r: { range: [-9, 9], exclude: [0] },
+    },
+    constraints: ['Mod(q, p) == 0', 'r != p'],
+    difficulty: 'basic',
+    solutionTemplate: [
+      '정비례 관계이므로 y = ax 꼴로 놓는다.',
+      '주어진 x 값과 y 값을 대입하여 비례상수 a 부터 구한다.',
+      '구한 a 에 새로운 x 값을 곱한다.',
+      'y = {answer}',
+    ],
+  },
+  {
+    id: 'inverse_applied',
+    unitOrder: 5,
+    pattern: 'y 가 x 에 반비례하고 x = {p} 일 때 y = {q} 이다. x = {r} 일 때 y 의 값을 구하시오.',
+    expression: 'Eq(k*r, p*q)',
+    solveFor: 'k',
+    params: {
+      p: { range: [2, 9] },
+      q: { range: [-12, 12], exclude: [0] },
+      r: { range: [2, 12] },
+    },
+    constraints: ['Mod(p*q, r) == 0', 'r != p'],
+    difficulty: 'applied',
+    solutionTemplate: [
+      '반비례 관계이므로 x 와 y 의 곱이 항상 일정하다.',
+      '{p} × ({q}) 값이 비례상수가 된다.',
+      '그 값을 새로운 x 값으로 나눈다.',
+      'y = {answer}',
+      'x 가 커지면 y 는 작아진다. 정비례처럼 곱하면 답이 뒤집힌다.',
+    ],
+  },
+
+  /* ── IV-1. 기본 도형과 작도 ── */
+  {
+    id: 'angle_basic',
+    unitOrder: 6,
+    pattern: '한 직선 위에 이웃한 두 각 중 한 각의 크기가 {a} 도일 때 다른 한 각의 크기를 구하시오.',
+    expression: 'Eq(x + a, 180)',
+    solveFor: 'x',
+    params: { a: { range: [20, 160] } },
+    difficulty: 'basic',
+    solutionTemplate: [
+      '한 직선 위에 이웃한 두 각의 크기의 합은 평각이므로 180 도이다.',
+      'x + {a} = 180',
+      '{a} 만큼을 우변으로 이항한다.',
+      'x = {answer}',
+    ],
+  },
+  {
+    id: 'angle_applied',
+    unitOrder: 6,
+    pattern: '한 직선 위의 한 점에서 그은 두 반직선이 세 각을 만든다. 세 각의 크기가 차례로 {a} 도, 2x 도, {b} 도일 때 x 의 값을 구하시오.',
+    expression: 'Eq(a + 2*x + b, 180)',
+    solveFor: 'x',
+    params: { a: { range: [20, 80] }, b: { range: [20, 80] } },
+    constraints: ['180 - a - b > 0', 'Mod(180 - a - b, 2) == 0'],
+    difficulty: 'applied',
+    solutionTemplate: [
+      '세 각을 모두 더하면 평각이므로 180 도이다.',
+      '{a} + 2x + {b} = 180',
+      '상수항을 우변으로 이항하면 2x 값이 나온다.',
+      '양변을 2 로 나눈다.',
+      'x = {answer}',
+      '합을 360 도로 두면 한 바퀴가 되어 버린다. 평각은 반 바퀴다.',
+    ],
+  },
+
+  /* ── V-1. 부채꼴과 입체도형 ── */
+  {
+    id: 'diagonal_basic',
+    unitOrder: 7,
+    pattern: '{n}각형의 대각선의 총 개수를 구하시오.',
+    expression: 'Eq(x, n*(n - 3)/2)',
+    solveFor: 'x',
+    params: { n: { range: [5, 12] } },
+    difficulty: 'basic',
+    solutionTemplate: [
+      '한 꼭짓점에서 자기 자신과 이웃한 두 꼭짓점에는 대각선을 그을 수 없다.',
+      '한 꼭짓점에서 그을 수 있는 대각선의 개수는 {n} - 3 이다.',
+      '꼭짓점이 {n} 개이므로 {n} × ({n} - 3) 개를 세게 되는데, 같은 대각선을 두 번 센 셈이다.',
+      '2 로 나누면 {answer} 개이다.',
+    ],
+  },
+  {
+    id: 'sector_applied',
+    unitOrder: 7,
+    pattern: '원 전체의 중심각을 {n} 등분하여 만든 부채꼴이 있다. 이 부채꼴의 중심각의 크기를 구하시오.',
+    expression: 'Eq(n*x, 360)',
+    solveFor: 'x',
+    params: { n: { range: [3, 12] } },
+    constraints: ['Mod(360, n) == 0'],
+    difficulty: 'applied',
+    solutionTemplate: [
+      '한 원에서 부채꼴의 호의 길이는 중심각의 크기에 정비례한다.',
+      '원 전체의 중심각은 360 도이다.',
+      '360 도를 {n} 등분한다.',
+      '중심각의 크기는 {answer} 도이다.',
+    ],
+  },
+];
+
 const MATH: SubjectCurriculum = {
   subject: 'math',
   weeklyHours: 4,
   curriculumVer: '2022개정',
   units: UNITS,
   authored: AUTHORED,
+  templates: TEMPLATES,
 };
 
 export default MATH;

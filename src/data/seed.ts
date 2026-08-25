@@ -17,6 +17,26 @@ import { insertItems, type NewItem } from '../db/repo';
 import { extractTerms } from '../ingest/text';
 import { nowIso } from '../engine/spacedRepetition';
 import { seededCurricula, type AuthoredItem, type CurriculumUnit, type SubjectCurriculum } from './curriculum';
+// 빌드 산출물. 손으로 고치지 않는다 — `npm run build:math` 가 덮어쓴다.
+import verifiedMathJson from './curriculum/math.verified.json';
+
+/**
+ * `math.verified.json` 의 형태.
+ *
+ * 타입을 여기 적는 이유: 템플릿을 아직 안 썼을 때 items 가 빈 배열이라
+ * TypeScript 가 원소 타입을 `never` 로 좁혀 버린다. 그러면 템플릿이 생기는 순간
+ * 컴파일이 깨지는 게 아니라, 빈 동안 내내 이 코드가 죽은 것처럼 보인다.
+ */
+interface VerifiedMathItem {
+  templateId: string;
+  unitOrder: number;
+  difficulty: 'basic' | 'applied' | 'advanced';
+  stem: string;
+  answer: string;
+  solutionSteps: string[];
+}
+
+const VERIFIED_MATH = verifiedMathJson as { items: VerifiedMathItem[] };
 
 /** 과목별 시드 캡처 id. "예시 데이터 지우기"가 이 접두사 하나로 끝난다. */
 const capId = (subject: SubjectKey) => 'cap_seed_' + subject;
@@ -75,11 +95,20 @@ async function seedSubject(c: SubjectCurriculum): Promise<void> {
   /** 과목 안에서 같은 정답이 몇 번 나왔는지. 접속어 반복을 막는다 */
   const answerCount = new Map<string, number>();
 
+  // 수학 기초는 계산 문항이 대신한다 (아래 buildVerifiedMath).
+  // `항` 을 빈칸으로 뚫는 건 수학을 배우는 방식이 아니다 — 그 말을 외우고도
+  // 식은 하나도 못 푼다. 개념카드는 그대로 만들되(공식이 붙는다) 괄호넣기는 만들지 않는다.
+  const blanksAreItems = c.subject !== 'math';
+
   for (const u of c.units) {
     const unitTerms = [...new Set(u.concepts.flatMap(extractTerms))];
 
-    for (const text of u.concepts) {
+    for (const [i, text] of u.concepts.entries()) {
       const blanks = findBlankCandidates(text, { subject: c.subject, termHints: unitTerms, max: 3 });
+
+      // 수학에서 정의는 말이 아니라 식이다. 개념카드에 식을 같이 싣는다.
+      const formula = u.formulas?.[i]?.trim();
+      const cardText = formula ? text + '\n' + formula : text;
 
       await run(
         'INSERT INTO concept_card(id, subject, unit_id, text, blank_candidates, capture_id, emphasis_score) VALUES (?,?,?,?,?,?,?)',
@@ -87,14 +116,14 @@ async function seedSubject(c: SubjectCurriculum): Promise<void> {
           uid('card'),
           c.subject,
           unitId(c.subject, u.order),
-          text,
+          cardText,
           JSON.stringify(blanks.map(({ start, end, kind }) => ({ start, end, kind }))),
           captureId,
           0,
         ],
       );
 
-      for (const b of worthAsking(blanks)) {
+      for (const b of blanksAreItems ? worthAsking(blanks) : []) {
         const { stem, answer } = maskSentence(text, b);
 
         // 같은 답이 계속 나오면 문장을 안 읽고 답만 적게 된다.
@@ -125,10 +154,54 @@ async function seedSubject(c: SubjectCurriculum): Promise<void> {
     }
   }
 
+  // 수학 계산 문항 — SymPy 가 직접 풀어 답과 풀이 단계를 만든 것만 들어온다 (규칙 3).
+  items.push(...buildVerifiedMath(c, captureId));
+
   // 직접 작성한 응용·심화 문항. 이게 있어야 기초를 통과했을 때 열릴 것이 있다.
   items.push(...buildAuthored(c, captureId, allConceptText));
 
   await insertItems(items);
+}
+
+/**
+ * SymPy 검증을 통과한 수학 계산 문항을 적재한다 (SPEC 4 · 규칙 3).
+ *
+ * `math.verified.json` 은 `npm run build:math` 가 만든다. 사람이 숫자를 적지 않고,
+ * SymPy 가 값을 뽑아 **직접 풀어서** 답과 풀이 단계를 만든 것이다.
+ * 그래서 여기 들어오는 것은 이미 검증을 통과한 것뿐이다 — `verified: true` 로 넣는다.
+ *
+ * 파일이 비어 있으면(템플릿을 아직 안 썼으면) 아무것도 넣지 않는다.
+ */
+function buildVerifiedMath(c: SubjectCurriculum, captureId: string): NewItem[] {
+  if (c.subject !== 'math') return [];
+
+  const byOrder = new Map<number, CurriculumUnit>(c.units.map((u) => [u.order, u]));
+  const out: NewItem[] = [];
+
+  for (const v of VERIFIED_MATH.items) {
+    const unit = byOrder.get(v.unitOrder);
+    if (!unit) continue;
+
+    out.push({
+      subject: 'math',
+      unitId: unitId('math', unit.order),
+      standardCode: unit.standardCode,
+      difficulty: v.difficulty,
+      targetTimeSec: v.difficulty === 'basic' ? 60 : v.difficulty === 'applied' ? 90 : 120,
+      format: 'short',
+      stem: v.stem,
+      answer: v.answer,
+      // 답만 주면 아이는 왜 그렇게 되는지 모른다. 이항·정리·나누기가 여기 들어 있다.
+      solutionSteps: v.solutionSteps,
+      sourceType: 'workbook',
+      sourceCaptureId: captureId,
+      skillTags: [v.templateId],
+      curriculumVer: c.curriculumVer,
+      verified: true, // SymPy 를 통과한 것만 이 파일에 들어온다
+    });
+  }
+
+  return out;
 }
 
 /**

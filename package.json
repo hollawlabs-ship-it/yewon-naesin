@@ -18,7 +18,9 @@
     "check:db": "tsx --tsconfig scripts/tsconfig.integration.json scripts/integration-check.ts",
     "check:all": "npm run check && npm run check:bundle",
     "web:wasm": "node scripts/copy-sql-wasm.mjs",
-    "build:web": "node scripts/copy-sql-wasm.mjs && node scripts/make-icons.mjs && expo export --platform web --output-dir dist && node scripts/pwa-inject.mjs"
+    "build:web": "node scripts/copy-sql-wasm.mjs && node scripts/make-icons.mjs && expo export --platform web --output-dir dist && node scripts/pwa-inject.mjs",
+    "build:math": "node scripts/build-math-items.mjs",
+    "check:mathitems": "node scripts/build-math-items.mjs && git diff --exit-code --quiet src/data/curriculum/math.verified.json"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^0.120.0",

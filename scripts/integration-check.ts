@@ -171,6 +171,27 @@ async function main() {
     assert.ok(total > 0, '수학 세션이 비었다 — 관문이 너무 조였거나 검증을 통과한 문항이 없다');
   });
 
+  await test('수학 기초는 용어 빈칸이 아니라 계산 문항이다', async () => {
+    const db = await getDb();
+
+    // `항` 을 빈칸으로 뚫는 건 수학을 배우는 방식이 아니다. 그 말을 외우고도
+    // 식은 하나도 못 푼다. 수학 기초는 계산이어야 한다.
+    const blanks = await db.getAllAsync<{ stem: string }>(
+      "SELECT stem FROM item WHERE subject='math' AND format='blank'",
+    );
+    assert.equal(blanks.length, 0, '수학에 괄호넣기가 생겼다: ' + blanks.map((b) => b.stem).join(' / '));
+
+    // 템플릿을 아직 안 썼으면 계산 문항이 없다. 그 상태를 통과시키되,
+    // 있을 때는 풀이 단계가 반드시 붙어 있어야 한다 — 답만 주면 왜 그런지 모른다.
+    const calc = await db.getAllAsync<{ id: string; solution_steps: string }>(
+      "SELECT id, solution_steps FROM item WHERE subject='math' AND difficulty='basic'",
+    );
+    for (const r of calc) {
+      const steps = JSON.parse(r.solution_steps) as string[];
+      assert.ok(steps.length > 0, r.id + ' 계산 문항에 풀이 과정이 없다');
+    }
+  });
+
   await test('선택지 해설이 그 선택지에 붙어 있다 (엉뚱한 해설 금지)', async () => {
     const db = await getDb();
     const rows = await db.getAllAsync<{ id: string; choices: string; stem: string }>(

@@ -1,0 +1,1324 @@
+{
+  "generatedBy": "scripts/build-math-items.mjs",
+  "items": [
+    {
+      "templateId": "gcd_basic",
+      "unitOrder": 1,
+      "difficulty": "basic",
+      "stem": "두 수 87, 15 의 최대공약수를 구하시오.",
+      "answer": "3",
+      "solutionSteps": [
+        "두 수를 각각 소인수분해한다.",
+        "87 에도 있고 15 에도 있는 소인수만 골라 모두 곱한다.",
+        "최대공약수는 3 이다.",
+        "구한 수로 두 수를 나누어 보면 나머지가 모두 0 이어야 한다."
+      ],
+      "distractors": [
+        {
+          "value": "-3",
+          "rule": "sign_error"
+        },
+        {
+          "value": "4",
+          "rule": "off_by_one"
+        },
+        {
+          "value": "2",
+          "rule": "off_by_one"
+        }
+      ]
+    },
+    {
+      "templateId": "gcd_basic",
+      "unitOrder": 1,
+      "difficulty": "basic",
+      "stem": "두 수 75, 36 의 최대공약수를 구하시오.",
+      "answer": "3",
+      "solutionSteps": [
+        "두 수를 각각 소인수분해한다.",
+        "75 에도 있고 36 에도 있는 소인수만 골라 모두 곱한다.",
+        "최대공약수는 3 이다.",
+        "구한 수로 두 수를 나누어 보면 나머지가 모두 0 이어야 한다."
+      ],
+      "distractors": [
+        {
+          "value": "-3",
+          "rule": "sign_error"
+        },
+        {
+          "value": "4",
+          "rule": "off_by_one"
+        },
+        {
+          "value": "2",
+          "rule": "off_by_one"
+        }
+      ]
+    },
+    {
+      "templateId": "gcd_basic",
+      "unitOrder": 1,
+      "difficulty": "basic",
+      "stem": "두 수 21, 28 의 최대공약수를 구하시오.",
+      "answer": "7",
+      "solutionSteps": [
+        "두 수를 각각 소인수분해한다.",
+        "21 에도 있고 28 에도 있는 소인수만 골라 모두 곱한다.",
+        "최대공약수는 7 이다.",
+        "구한 수로 두 수를 나누어 보면 나머지가 모두 0 이어야 한다."
+      ],
+      "distractors": [
+        {
+          "value": "-7",
+          "rule": "sign_error"
+        },
+        {
+          "value": "8",
+          "rule": "off_by_one"
+        },
+        {
+          "value": "6",
+          "rule": "off_by_one"
+        }
+      ]
+    },
+    {
+      "templateId": "lcm_applied",
+      "unitOrder": 1,
+      "difficulty": "applied",
+      "stem": "두 수 24, 21 의 최소공배수를 구하시오.",
+      "answer": "168",
+      "solutionSteps": [
+        "두 수를 각각 소인수분해한다.",
+        "나온 소인수를 모두 모으되 같은 소인수는 지수가 큰 쪽 하나만 남겨 곱한다.",
+        "최소공배수는 168 이다.",
+        "두 수를 그냥 곱한 값도 공배수이기는 하지만 가장 작은 공배수가 아니다."
+      ],
+      "distractors": [
+        {
+          "value": "-168",
+          "rule": "sign_error"
+        },
+        {
+          "value": "169",
+          "rule": "off_by_one"
+        },
+        {
+          "value": "167",
+          "rule": "off_by_one"
+        }
+      ]
+    },
+    {
+      "templateId": "lcm_applied",
+      "unitOrder": 1,
+      "difficulty": "applied",
+      "stem": "두 수 12, 21 의 최소공배수를 구하시오.",
+      "answer": "84",
+      "solutionSteps": [
+        "두 수를 각각 소인수분해한다.",
+        "나온 소인수를 모두 모으되 같은 소인수는 지수가 큰 쪽 하나만 남겨 곱한다.",
+        "최소공배수는 84 이다.",
+        "두 수를 그냥 곱한 값도 공배수이기는 하지만 가장 작은 공배수가 아니다."
+      ],
+      "distractors": [
+        {
+          "value": "-84",
+          "rule": "sign_error"
+        },
+        {
+          "value": "85",
+          "rule": "off_by_one"
+        },
+        {
+          "value": "83",
+          "rule": "off_by_one"
+        }
+      ]
+    },
+    {
+      "templateId": "lcm_applied",
+      "unitOrder": 1,
+      "difficulty": "applied",
+      "stem": "두 수 20, 12 의 최소공배수를 구하시오.",
+      "answer": "60",
+      "solutionSteps": [
+        "두 수를 각각 소인수분해한다.",
+        "나온 소인수를 모두 모으되 같은 소인수는 지수가 큰 쪽 하나만 남겨 곱한다.",
+        "최소공배수는 60 이다.",
+        "두 수를 그냥 곱한 값도 공배수이기는 하지만 가장 작은 공배수가 아니다."
+      ],
+      "distractors": [
+        {
+          "value": "-60",
+          "rule": "sign_error"
+        },
+        {
+          "value": "61",
+          "rule": "off_by_one"
+        },
+        {
+          "value": "59",
+          "rule": "off_by_one"
+        }
+      ]
+    },
+    {
+      "templateId": "int_add_basic",
+      "unitOrder": 2,
+      "difficulty": "basic",
+      "stem": "다음을 계산하시오. -6 + 9",
+      "answer": "3",
+      "solutionSteps": [
+        "부호가 서로 다른 두 수의 덧셈이다.",
+        "두 수의 절댓값의 차를 먼저 구한다.",
+        "절댓값이 더 큰 수의 부호를 그 차 앞에 붙인다.",
+        "-6 + 9 = 3"
+      ],
+      "distractors": [
+        {
+          "value": "-3",
+          "rule": "sign_error"
+        },
+        {
+          "value": "4",
+          "rule": "off_by_one"
+        },
+        {
+          "value": "2",
+          "rule": "off_by_one"
+        }
+      ]
+    },
+    {
+      "templateId": "int_add_basic",
+      "unitOrder": 2,
+      "difficulty": "basic",
+      "stem": "다음을 계산하시오. 1 - 6",
+      "answer": "-5",
+      "solutionSteps": [
+        "부호가 서로 다른 두 수의 덧셈이다.",
+        "두 수의 절댓값의 차를 먼저 구한다.",
+        "절댓값이 더 큰 수의 부호를 그 차 앞에 붙인다.",
+        "1 - 6 = -5"
+      ],
+      "distractors": [
+        {
+          "value": "5",
+          "rule": "sign_error"
+        },
+        {
+          "value": "-4",
+          "rule": "off_by_one"
+        },
+        {
+          "value": "-6",
+          "rule": "off_by_one"
+        }
+      ]
+    },
+    {
+      "templateId": "int_add_basic",
+      "unitOrder": 2,
+      "difficulty": "basic",
+      "stem": "다음을 계산하시오. 9 - 5",
+      "answer": "4",
+      "solutionSteps": [
+        "부호가 서로 다른 두 수의 덧셈이다.",
+        "두 수의 절댓값의 차를 먼저 구한다.",
+        "절댓값이 더 큰 수의 부호를 그 차 앞에 붙인다.",
+        "9 - 5 = 4"
+      ],
+      "distractors": [
+        {
+          "value": "-4",
+          "rule": "sign_error"
+        },
+        {
+          "value": "5",
+          "rule": "off_by_one"
+        },
+        {
+          "value": "3",
+          "rule": "off_by_one"
+        }
+      ]
+    },
+    {
+      "templateId": "int_mul_applied",
+      "unitOrder": 2,
+      "difficulty": "applied",
+      "stem": "다음을 계산하시오. -5 × (3 + 8)",
+      "answer": "-55",
+      "solutionSteps": [
+        "괄호가 있으므로 괄호 안을 먼저 계산한다.",
+        "3 + 8 의 값을 구한다.",
+        "-5 에 그 값을 곱한다. 부호가 다른 두 수의 곱은 음수, 부호가 같은 두 수의 곱은 양수이다.",
+        "-5 × (3 + 8) = -55",
+        "괄호 안을 계산하기 전에 앞의 수를 괄호 안의 한 항에만 곱하면 안 된다."
+      ],
+      "distractors": [
+        {
+          "value": "55",
+          "rule": "sign_error"
+        },
+        {
+          "value": "-54",
+          "rule": "off_by_one"
+        },
+        {
+          "value": "-56",
+          "rule": "off_by_one"
+        }
+      ]
+    },
+    {
+      "templateId": "int_mul_applied",
+      "unitOrder": 2,
+      "difficulty": "applied",
+      "stem": "다음을 계산하시오. -2 × (6 + 3)",
+      "answer": "-18",
+      "solutionSteps": [
+        "괄호가 있으므로 괄호 안을 먼저 계산한다.",
+        "6 + 3 의 값을 구한다.",
+        "-2 에 그 값을 곱한다. 부호가 다른 두 수의 곱은 음수, 부호가 같은 두 수의 곱은 양수이다.",
+        "-2 × (6 + 3) = -18",
+        "괄호 안을 계산하기 전에 앞의 수를 괄호 안의 한 항에만 곱하면 안 된다."
+      ],
+      "distractors": [
+        {
+          "value": "18",
+          "rule": "sign_error"
+        },
+        {
+          "value": "-17",
+          "rule": "off_by_one"
+        },
+        {
+          "value": "-19",
+          "rule": "off_by_one"
+        }
+      ]
+    },
+    {
+      "templateId": "int_mul_applied",
+      "unitOrder": 2,
+      "difficulty": "applied",
+      "stem": "다음을 계산하시오. -7 × (-1 - 4)",
+      "answer": "35",
+      "solutionSteps": [
+        "괄호가 있으므로 괄호 안을 먼저 계산한다.",
+        "-1 - 4 의 값을 구한다.",
+        "-7 에 그 값을 곱한다. 부호가 다른 두 수의 곱은 음수, 부호가 같은 두 수의 곱은 양수이다.",
+        "-7 × (-1 - 4) = 35",
+        "괄호 안을 계산하기 전에 앞의 수를 괄호 안의 한 항에만 곱하면 안 된다."
+      ],
+      "distractors": [
+        {
+          "value": "-35",
+          "rule": "sign_error"
+        },
+        {
+          "value": "36",
+          "rule": "off_by_one"
+        },
+        {
+          "value": "34",
+          "rule": "off_by_one"
+        }
+      ]
+    },
+    {
+      "templateId": "subst_basic",
+      "unitOrder": 3,
+      "difficulty": "basic",
+      "stem": "x = 5 일 때 4x - 2 의 값을 구하시오.",
+      "answer": "18",
+      "solutionSteps": [
+        "5 값을 x 자리에 대입한다. 음수를 대입할 때는 반드시 괄호로 묶는다.",
+        "먼저 4 × (5) 곱셈부터 한다.",
+        "남은 상수항을 더한다. 상수항이 음수면 그만큼 빼는 것과 같다.",
+        "4x - 2 = 18"
+      ],
+      "distractors": [
+        {
+          "value": "-18",
+          "rule": "sign_error"
+        },
+        {
+          "value": "19",
+          "rule": "off_by_one"
+        },
+        {
+          "value": "17",
+          "rule": "off_by_one"
+        }
+      ]
+    },
+    {
+      "templateId": "subst_basic",
+      "unitOrder": 3,
+      "difficulty": "basic",
+      "stem": "x = 6 일 때 8x + 3 의 값을 구하시오.",
+      "answer": "51",
+      "solutionSteps": [
+        "6 값을 x 자리에 대입한다. 음수를 대입할 때는 반드시 괄호로 묶는다.",
+        "먼저 8 × (6) 곱셈부터 한다.",
+        "남은 상수항을 더한다. 상수항이 음수면 그만큼 빼는 것과 같다.",
+        "8x + 3 = 51"
+      ],
+      "distractors": [
+        {
+          "value": "-51",
+          "rule": "sign_error"
+        },
+        {
+          "value": "52",
+          "rule": "off_by_one"
+        },
+        {
+          "value": "50",
+          "rule": "off_by_one"
+        }
+      ]
+    },
+    {
+      "templateId": "subst_basic",
+      "unitOrder": 3,
+      "difficulty": "basic",
+      "stem": "x = 7 일 때 9x - 6 의 값을 구하시오.",
+      "answer": "57",
+      "solutionSteps": [
+        "7 값을 x 자리에 대입한다. 음수를 대입할 때는 반드시 괄호로 묶는다.",
+        "먼저 9 × (7) 곱셈부터 한다.",
+        "남은 상수항을 더한다. 상수항이 음수면 그만큼 빼는 것과 같다.",
+        "9x - 6 = 57"
+      ],
+      "distractors": [
+        {
+          "value": "-57",
+          "rule": "sign_error"
+        },
+        {
+          "value": "58",
+          "rule": "off_by_one"
+        },
+        {
+          "value": "56",
+          "rule": "off_by_one"
+        }
+      ]
+    },
+    {
+      "templateId": "dist_applied",
+      "unitOrder": 3,
+      "difficulty": "applied",
+      "stem": "x = 4 일 때 3(x - 3) 의 값을 구하시오.",
+      "answer": "3",
+      "solutionSteps": [
+        "괄호 안을 먼저 계산한다. x 자리에 4 값을 넣으면 괄호 안은 (4) - 3 꼴이 된다.",
+        "3 에 괄호 안의 값을 곱한다.",
+        "3(x - 3) = 3",
+        "괄호를 먼저 풀어 계산해도 결과는 같다. 괄호 앞의 수는 괄호 안 두 항 모두에 곱해진다."
+      ],
+      "distractors": [
+        {
+          "value": "-3",
+          "rule": "sign_error"
+        },
+        {
+          "value": "4",
+          "rule": "off_by_one"
+        },
+        {
+          "value": "2",
+          "rule": "off_by_one"
+        }
+      ]
+    },
+    {
+      "templateId": "dist_applied",
+      "unitOrder": 3,
+      "difficulty": "applied",
+      "stem": "x = 3 일 때 8(x - 4) 의 값을 구하시오.",
+      "answer": "-8",
+      "solutionSteps": [
+        "괄호 안을 먼저 계산한다. x 자리에 3 값을 넣으면 괄호 안은 (3) - 4 꼴이 된다.",
+        "8 에 괄호 안의 값을 곱한다.",
+        "8(x - 4) = -8",
+        "괄호를 먼저 풀어 계산해도 결과는 같다. 괄호 앞의 수는 괄호 안 두 항 모두에 곱해진다."
+      ],
+      "distractors": [
+        {
+          "value": "8",
+          "rule": "sign_error"
+        },
+        {
+          "value": "-7",
+          "rule": "off_by_one"
+        },
+        {
+          "value": "-9",
+          "rule": "off_by_one"
+        }
+      ]
+    },
+    {
+      "templateId": "dist_applied",
+      "unitOrder": 3,
+      "difficulty": "applied",
+      "stem": "x = 7 일 때 2(x - 7) 의 값을 구하시오.",
+      "answer": "0",
+      "solutionSteps": [
+        "괄호 안을 먼저 계산한다. x 자리에 7 값을 넣으면 괄호 안은 (7) - 7 꼴이 된다.",
+        "2 에 괄호 안의 값을 곱한다.",
+        "2(x - 7) = 0",
+        "괄호를 먼저 풀어 계산해도 결과는 같다. 괄호 앞의 수는 괄호 안 두 항 모두에 곱해진다."
+      ],
+      "distractors": [
+        {
+          "value": "1",
+          "rule": "off_by_one"
+        },
+        {
+          "value": "-1",
+          "rule": "off_by_one"
+        }
+      ]
+    },
+    {
+      "templateId": "pow_advanced",
+      "unitOrder": 3,
+      "difficulty": "advanced",
+      "stem": "x = -1 일 때 x^2 + 9x + 1 의 값을 구하시오.",
+      "answer": "-7",
+      "solutionSteps": [
+        "-1 값을 x 자리에 대입한다. 음수를 제곱할 때는 반드시 괄호로 묶는다.",
+        "먼저 (-1)^2 값을 구한다. 음수의 제곱은 양수가 된다.",
+        "다음으로 9 × (-1) 값을 구한다.",
+        "마지막에 상수항까지 더한다.",
+        "x^2 + 9x + 1 = -7"
+      ],
+      "distractors": [
+        {
+          "value": "7",
+          "rule": "sign_error"
+        },
+        {
+          "value": "-6",
+          "rule": "off_by_one"
+        },
+        {
+          "value": "-8",
+          "rule": "off_by_one"
+        }
+      ]
+    },
+    {
+      "templateId": "pow_advanced",
+      "unitOrder": 3,
+      "difficulty": "advanced",
+      "stem": "x = -9 일 때 x^2 + 4x - 9 의 값을 구하시오.",
+      "answer": "36",
+      "solutionSteps": [
+        "-9 값을 x 자리에 대입한다. 음수를 제곱할 때는 반드시 괄호로 묶는다.",
+        "먼저 (-9)^2 값을 구한다. 음수의 제곱은 양수가 된다.",
+        "다음으로 4 × (-9) 값을 구한다.",
+        "마지막에 상수항까지 더한다.",
+        "x^2 + 4x - 9 = 36"
+      ],
+      "distractors": [
+        {
+          "value": "-36",
+          "rule": "sign_error"
+        },
+        {
+          "value": "37",
+          "rule": "off_by_one"
+        },
+        {
+          "value": "35",
+          "rule": "off_by_one"
+        }
+      ]
+    },
+    {
+      "templateId": "pow_advanced",
+      "unitOrder": 3,
+      "difficulty": "advanced",
+      "stem": "x = -1 일 때 x^2 + 5x + 6 의 값을 구하시오.",
+      "answer": "2",
+      "solutionSteps": [
+        "-1 값을 x 자리에 대입한다. 음수를 제곱할 때는 반드시 괄호로 묶는다.",
+        "먼저 (-1)^2 값을 구한다. 음수의 제곱은 양수가 된다.",
+        "다음으로 5 × (-1) 값을 구한다.",
+        "마지막에 상수항까지 더한다.",
+        "x^2 + 5x + 6 = 2"
+      ],
+      "distractors": [
+        {
+          "value": "-2",
+          "rule": "sign_error"
+        },
+        {
+          "value": "3",
+          "rule": "off_by_one"
+        },
+        {
+          "value": "1",
+          "rule": "off_by_one"
+        }
+      ]
+    },
+    {
+      "templateId": "linear_basic",
+      "unitOrder": 4,
+      "difficulty": "basic",
+      "stem": "일차방정식 3x + 8 = -4 의 해를 구하시오.",
+      "answer": "-4",
+      "solutionSteps": [
+        "상수항을 우변으로 이항한다. 이항하면 부호가 바뀐다.",
+        "3x = -4 - (8)",
+        "우변을 정리한 뒤 양변을 x 의 계수로 나눈다.",
+        "x = -4",
+        "구한 값을 원래 식에 도로 넣어 좌변과 우변이 같은지 확인한다."
+      ],
+      "distractors": [
+        {
+          "value": "4",
+          "rule": "sign_error"
+        },
+        {
+          "value": "-3",
+          "rule": "off_by_one"
+        },
+        {
+          "value": "-5",
+          "rule": "off_by_one"
+        }
+      ]
+    },
+    {
+      "templateId": "linear_basic",
+      "unitOrder": 4,
+      "difficulty": "basic",
+      "stem": "일차방정식 2x - 4 = 0 의 해를 구하시오.",
+      "answer": "2",
+      "solutionSteps": [
+        "상수항을 우변으로 이항한다. 이항하면 부호가 바뀐다.",
+        "2x = 0 - (-4)",
+        "우변을 정리한 뒤 양변을 x 의 계수로 나눈다.",
+        "x = 2",
+        "구한 값을 원래 식에 도로 넣어 좌변과 우변이 같은지 확인한다."
+      ],
+      "distractors": [
+        {
+          "value": "-2",
+          "rule": "sign_error"
+        },
+        {
+          "value": "3",
+          "rule": "off_by_one"
+        },
+        {
+          "value": "1",
+          "rule": "off_by_one"
+        }
+      ]
+    },
+    {
+      "templateId": "linear_basic",
+      "unitOrder": 4,
+      "difficulty": "basic",
+      "stem": "일차방정식 2x + 6 = -2 의 해를 구하시오.",
+      "answer": "-4",
+      "solutionSteps": [
+        "상수항을 우변으로 이항한다. 이항하면 부호가 바뀐다.",
+        "2x = -2 - (6)",
+        "우변을 정리한 뒤 양변을 x 의 계수로 나눈다.",
+        "x = -4",
+        "구한 값을 원래 식에 도로 넣어 좌변과 우변이 같은지 확인한다."
+      ],
+      "distractors": [
+        {
+          "value": "4",
+          "rule": "sign_error"
+        },
+        {
+          "value": "-3",
+          "rule": "off_by_one"
+        },
+        {
+          "value": "-5",
+          "rule": "off_by_one"
+        }
+      ]
+    },
+    {
+      "templateId": "linear_both_applied",
+      "unitOrder": 4,
+      "difficulty": "applied",
+      "stem": "일차방정식 6x + 5 = 5x + 2 의 해를 구하시오.",
+      "answer": "-3",
+      "solutionSteps": [
+        "미지수가 있는 항은 좌변으로, 상수항은 우변으로 이항한다.",
+        "6x - 5x = 2 - (5)",
+        "좌변과 우변을 각각 정리한다.",
+        "양변을 x 의 계수로 나눈다.",
+        "x = -3"
+      ],
+      "distractors": [
+        {
+          "value": "3",
+          "rule": "sign_error"
+        },
+        {
+          "value": "-2",
+          "rule": "off_by_one"
+        },
+        {
+          "value": "-4",
+          "rule": "off_by_one"
+        }
+      ]
+    },
+    {
+      "templateId": "linear_both_applied",
+      "unitOrder": 4,
+      "difficulty": "applied",
+      "stem": "일차방정식 3x + 9 = 2x + 1 의 해를 구하시오.",
+      "answer": "-8",
+      "solutionSteps": [
+        "미지수가 있는 항은 좌변으로, 상수항은 우변으로 이항한다.",
+        "3x - 2x = 1 - (9)",
+        "좌변과 우변을 각각 정리한다.",
+        "양변을 x 의 계수로 나눈다.",
+        "x = -8"
+      ],
+      "distractors": [
+        {
+          "value": "8",
+          "rule": "sign_error"
+        },
+        {
+          "value": "-7",
+          "rule": "off_by_one"
+        },
+        {
+          "value": "-9",
+          "rule": "off_by_one"
+        }
+      ]
+    },
+    {
+      "templateId": "linear_both_applied",
+      "unitOrder": 4,
+      "difficulty": "applied",
+      "stem": "일차방정식 5x - 6 = 4x + 3 의 해를 구하시오.",
+      "answer": "9",
+      "solutionSteps": [
+        "미지수가 있는 항은 좌변으로, 상수항은 우변으로 이항한다.",
+        "5x - 4x = 3 - (-6)",
+        "좌변과 우변을 각각 정리한다.",
+        "양변을 x 의 계수로 나눈다.",
+        "x = 9"
+      ],
+      "distractors": [
+        {
+          "value": "-9",
+          "rule": "sign_error"
+        },
+        {
+          "value": "10",
+          "rule": "off_by_one"
+        },
+        {
+          "value": "8",
+          "rule": "off_by_one"
+        }
+      ]
+    },
+    {
+      "templateId": "linear_frac_advanced",
+      "unitOrder": 4,
+      "difficulty": "advanced",
+      "stem": "일차방정식 (2x - 7)/3 = 3 의 해를 구하시오.",
+      "answer": "8",
+      "solutionSteps": [
+        "양변에 분모를 곱하여 분수를 없앤다.",
+        "2x - 7 = 3 × 3",
+        "우변을 계산한 뒤 상수항을 우변으로 이항한다.",
+        "양변을 x 의 계수로 나눈다.",
+        "x = 8",
+        "분모를 곱할 때 우변에도 똑같이 곱해야 한다. 한쪽에만 곱하면 등식이 깨진다."
+      ],
+      "distractors": [
+        {
+          "value": "-8",
+          "rule": "sign_error"
+        },
+        {
+          "value": "9",
+          "rule": "off_by_one"
+        },
+        {
+          "value": "7",
+          "rule": "off_by_one"
+        }
+      ]
+    },
+    {
+      "templateId": "linear_frac_advanced",
+      "unitOrder": 4,
+      "difficulty": "advanced",
+      "stem": "일차방정식 (3x - 4)/5 = 1 의 해를 구하시오.",
+      "answer": "3",
+      "solutionSteps": [
+        "양변에 분모를 곱하여 분수를 없앤다.",
+        "3x - 4 = 1 × 5",
+        "우변을 계산한 뒤 상수항을 우변으로 이항한다.",
+        "양변을 x 의 계수로 나눈다.",
+        "x = 3",
+        "분모를 곱할 때 우변에도 똑같이 곱해야 한다. 한쪽에만 곱하면 등식이 깨진다."
+      ],
+      "distractors": [
+        {
+          "value": "-3",
+          "rule": "sign_error"
+        },
+        {
+          "value": "4",
+          "rule": "off_by_one"
+        },
+        {
+          "value": "2",
+          "rule": "off_by_one"
+        }
+      ]
+    },
+    {
+      "templateId": "linear_frac_advanced",
+      "unitOrder": 4,
+      "difficulty": "advanced",
+      "stem": "일차방정식 (3x - 9)/4 = 3 의 해를 구하시오.",
+      "answer": "7",
+      "solutionSteps": [
+        "양변에 분모를 곱하여 분수를 없앤다.",
+        "3x - 9 = 3 × 4",
+        "우변을 계산한 뒤 상수항을 우변으로 이항한다.",
+        "양변을 x 의 계수로 나눈다.",
+        "x = 7",
+        "분모를 곱할 때 우변에도 똑같이 곱해야 한다. 한쪽에만 곱하면 등식이 깨진다."
+      ],
+      "distractors": [
+        {
+          "value": "-7",
+          "rule": "sign_error"
+        },
+        {
+          "value": "8",
+          "rule": "off_by_one"
+        },
+        {
+          "value": "6",
+          "rule": "off_by_one"
+        }
+      ]
+    },
+    {
+      "templateId": "propto_basic",
+      "unitOrder": 5,
+      "difficulty": "basic",
+      "stem": "y 가 x 에 정비례하고 x = 2 일 때 y = -20 이다. x = 1 일 때 y 의 값을 구하시오.",
+      "answer": "-10",
+      "solutionSteps": [
+        "정비례 관계이므로 y = ax 꼴로 놓는다.",
+        "주어진 x 값과 y 값을 대입하여 비례상수 a 부터 구한다.",
+        "구한 a 에 새로운 x 값을 곱한다.",
+        "y = -10"
+      ],
+      "distractors": [
+        {
+          "value": "10",
+          "rule": "sign_error"
+        },
+        {
+          "value": "-9",
+          "rule": "off_by_one"
+        },
+        {
+          "value": "-11",
+          "rule": "off_by_one"
+        }
+      ]
+    },
+    {
+      "templateId": "propto_basic",
+      "unitOrder": 5,
+      "difficulty": "basic",
+      "stem": "y 가 x 에 정비례하고 x = 4 일 때 y = 16 이다. x = -5 일 때 y 의 값을 구하시오.",
+      "answer": "-20",
+      "solutionSteps": [
+        "정비례 관계이므로 y = ax 꼴로 놓는다.",
+        "주어진 x 값과 y 값을 대입하여 비례상수 a 부터 구한다.",
+        "구한 a 에 새로운 x 값을 곱한다.",
+        "y = -20"
+      ],
+      "distractors": [
+        {
+          "value": "20",
+          "rule": "sign_error"
+        },
+        {
+          "value": "-19",
+          "rule": "off_by_one"
+        },
+        {
+          "value": "-21",
+          "rule": "off_by_one"
+        }
+      ]
+    },
+    {
+      "templateId": "propto_basic",
+      "unitOrder": 5,
+      "difficulty": "basic",
+      "stem": "y 가 x 에 정비례하고 x = 5 일 때 y = 10 이다. x = 7 일 때 y 의 값을 구하시오.",
+      "answer": "14",
+      "solutionSteps": [
+        "정비례 관계이므로 y = ax 꼴로 놓는다.",
+        "주어진 x 값과 y 값을 대입하여 비례상수 a 부터 구한다.",
+        "구한 a 에 새로운 x 값을 곱한다.",
+        "y = 14"
+      ],
+      "distractors": [
+        {
+          "value": "-14",
+          "rule": "sign_error"
+        },
+        {
+          "value": "15",
+          "rule": "off_by_one"
+        },
+        {
+          "value": "13",
+          "rule": "off_by_one"
+        }
+      ]
+    },
+    {
+      "templateId": "inverse_applied",
+      "unitOrder": 5,
+      "difficulty": "applied",
+      "stem": "y 가 x 에 반비례하고 x = 8 일 때 y = -7 이다. x = 2 일 때 y 의 값을 구하시오.",
+      "answer": "-28",
+      "solutionSteps": [
+        "반비례 관계이므로 x 와 y 의 곱이 항상 일정하다.",
+        "8 × (-7) 값이 비례상수가 된다.",
+        "그 값을 새로운 x 값으로 나눈다.",
+        "y = -28",
+        "x 가 커지면 y 는 작아진다. 정비례처럼 곱하면 답이 뒤집힌다."
+      ],
+      "distractors": [
+        {
+          "value": "28",
+          "rule": "sign_error"
+        },
+        {
+          "value": "-27",
+          "rule": "off_by_one"
+        },
+        {
+          "value": "-29",
+          "rule": "off_by_one"
+        }
+      ]
+    },
+    {
+      "templateId": "inverse_applied",
+      "unitOrder": 5,
+      "difficulty": "applied",
+      "stem": "y 가 x 에 반비례하고 x = 4 일 때 y = -10 이다. x = 5 일 때 y 의 값을 구하시오.",
+      "answer": "-8",
+      "solutionSteps": [
+        "반비례 관계이므로 x 와 y 의 곱이 항상 일정하다.",
+        "4 × (-10) 값이 비례상수가 된다.",
+        "그 값을 새로운 x 값으로 나눈다.",
+        "y = -8",
+        "x 가 커지면 y 는 작아진다. 정비례처럼 곱하면 답이 뒤집힌다."
+      ],
+      "distractors": [
+        {
+          "value": "8",
+          "rule": "sign_error"
+        },
+        {
+          "value": "-7",
+          "rule": "off_by_one"
+        },
+        {
+          "value": "-9",
+          "rule": "off_by_one"
+        }
+      ]
+    },
+    {
+      "templateId": "inverse_applied",
+      "unitOrder": 5,
+      "difficulty": "applied",
+      "stem": "y 가 x 에 반비례하고 x = 2 일 때 y = -10 이다. x = 10 일 때 y 의 값을 구하시오.",
+      "answer": "-2",
+      "solutionSteps": [
+        "반비례 관계이므로 x 와 y 의 곱이 항상 일정하다.",
+        "2 × (-10) 값이 비례상수가 된다.",
+        "그 값을 새로운 x 값으로 나눈다.",
+        "y = -2",
+        "x 가 커지면 y 는 작아진다. 정비례처럼 곱하면 답이 뒤집힌다."
+      ],
+      "distractors": [
+        {
+          "value": "2",
+          "rule": "sign_error"
+        },
+        {
+          "value": "-1",
+          "rule": "off_by_one"
+        },
+        {
+          "value": "-3",
+          "rule": "off_by_one"
+        }
+      ]
+    },
+    {
+      "templateId": "angle_basic",
+      "unitOrder": 6,
+      "difficulty": "basic",
+      "stem": "한 직선 위에 이웃한 두 각 중 한 각의 크기가 30 도일 때 다른 한 각의 크기를 구하시오.",
+      "answer": "150",
+      "solutionSteps": [
+        "한 직선 위에 이웃한 두 각의 크기의 합은 평각이므로 180 도이다.",
+        "x + 30 = 180",
+        "30 만큼을 우변으로 이항한다.",
+        "x = 150"
+      ],
+      "distractors": [
+        {
+          "value": "-150",
+          "rule": "sign_error"
+        },
+        {
+          "value": "151",
+          "rule": "off_by_one"
+        },
+        {
+          "value": "149",
+          "rule": "off_by_one"
+        }
+      ]
+    },
+    {
+      "templateId": "angle_basic",
+      "unitOrder": 6,
+      "difficulty": "basic",
+      "stem": "한 직선 위에 이웃한 두 각 중 한 각의 크기가 48 도일 때 다른 한 각의 크기를 구하시오.",
+      "answer": "132",
+      "solutionSteps": [
+        "한 직선 위에 이웃한 두 각의 크기의 합은 평각이므로 180 도이다.",
+        "x + 48 = 180",
+        "48 만큼을 우변으로 이항한다.",
+        "x = 132"
+      ],
+      "distractors": [
+        {
+          "value": "-132",
+          "rule": "sign_error"
+        },
+        {
+          "value": "133",
+          "rule": "off_by_one"
+        },
+        {
+          "value": "131",
+          "rule": "off_by_one"
+        }
+      ]
+    },
+    {
+      "templateId": "angle_basic",
+      "unitOrder": 6,
+      "difficulty": "basic",
+      "stem": "한 직선 위에 이웃한 두 각 중 한 각의 크기가 145 도일 때 다른 한 각의 크기를 구하시오.",
+      "answer": "35",
+      "solutionSteps": [
+        "한 직선 위에 이웃한 두 각의 크기의 합은 평각이므로 180 도이다.",
+        "x + 145 = 180",
+        "145 만큼을 우변으로 이항한다.",
+        "x = 35"
+      ],
+      "distractors": [
+        {
+          "value": "-35",
+          "rule": "sign_error"
+        },
+        {
+          "value": "36",
+          "rule": "off_by_one"
+        },
+        {
+          "value": "34",
+          "rule": "off_by_one"
+        }
+      ]
+    },
+    {
+      "templateId": "angle_applied",
+      "unitOrder": 6,
+      "difficulty": "applied",
+      "stem": "한 직선 위의 한 점에서 그은 두 반직선이 세 각을 만든다. 세 각의 크기가 차례로 71 도, 2x 도, 27 도일 때 x 의 값을 구하시오.",
+      "answer": "41",
+      "solutionSteps": [
+        "세 각을 모두 더하면 평각이므로 180 도이다.",
+        "71 + 2x + 27 = 180",
+        "상수항을 우변으로 이항하면 2x 값이 나온다.",
+        "양변을 2 로 나눈다.",
+        "x = 41",
+        "합을 360 도로 두면 한 바퀴가 되어 버린다. 평각은 반 바퀴다."
+      ],
+      "distractors": [
+        {
+          "value": "-41",
+          "rule": "sign_error"
+        },
+        {
+          "value": "42",
+          "rule": "off_by_one"
+        },
+        {
+          "value": "40",
+          "rule": "off_by_one"
+        }
+      ]
+    },
+    {
+      "templateId": "angle_applied",
+      "unitOrder": 6,
+      "difficulty": "applied",
+      "stem": "한 직선 위의 한 점에서 그은 두 반직선이 세 각을 만든다. 세 각의 크기가 차례로 47 도, 2x 도, 23 도일 때 x 의 값을 구하시오.",
+      "answer": "55",
+      "solutionSteps": [
+        "세 각을 모두 더하면 평각이므로 180 도이다.",
+        "47 + 2x + 23 = 180",
+        "상수항을 우변으로 이항하면 2x 값이 나온다.",
+        "양변을 2 로 나눈다.",
+        "x = 55",
+        "합을 360 도로 두면 한 바퀴가 되어 버린다. 평각은 반 바퀴다."
+      ],
+      "distractors": [
+        {
+          "value": "-55",
+          "rule": "sign_error"
+        },
+        {
+          "value": "56",
+          "rule": "off_by_one"
+        },
+        {
+          "value": "54",
+          "rule": "off_by_one"
+        }
+      ]
+    },
+    {
+      "templateId": "angle_applied",
+      "unitOrder": 6,
+      "difficulty": "applied",
+      "stem": "한 직선 위의 한 점에서 그은 두 반직선이 세 각을 만든다. 세 각의 크기가 차례로 67 도, 2x 도, 69 도일 때 x 의 값을 구하시오.",
+      "answer": "22",
+      "solutionSteps": [
+        "세 각을 모두 더하면 평각이므로 180 도이다.",
+        "67 + 2x + 69 = 180",
+        "상수항을 우변으로 이항하면 2x 값이 나온다.",
+        "양변을 2 로 나눈다.",
+        "x = 22",
+        "합을 360 도로 두면 한 바퀴가 되어 버린다. 평각은 반 바퀴다."
+      ],
+      "distractors": [
+        {
+          "value": "-22",
+          "rule": "sign_error"
+        },
+        {
+          "value": "23",
+          "rule": "off_by_one"
+        },
+        {
+          "value": "21",
+          "rule": "off_by_one"
+        }
+      ]
+    },
+    {
+      "templateId": "diagonal_basic",
+      "unitOrder": 7,
+      "difficulty": "basic",
+      "stem": "10각형의 대각선의 총 개수를 구하시오.",
+      "answer": "35",
+      "solutionSteps": [
+        "한 꼭짓점에서 자기 자신과 이웃한 두 꼭짓점에는 대각선을 그을 수 없다.",
+        "한 꼭짓점에서 그을 수 있는 대각선의 개수는 10 - 3 이다.",
+        "꼭짓점이 10 개이므로 10 × (10 - 3) 개를 세게 되는데, 같은 대각선을 두 번 센 셈이다.",
+        "2 로 나누면 35 개이다."
+      ],
+      "distractors": [
+        {
+          "value": "-35",
+          "rule": "sign_error"
+        },
+        {
+          "value": "36",
+          "rule": "off_by_one"
+        },
+        {
+          "value": "34",
+          "rule": "off_by_one"
+        }
+      ]
+    },
+    {
+      "templateId": "diagonal_basic",
+      "unitOrder": 7,
+      "difficulty": "basic",
+      "stem": "12각형의 대각선의 총 개수를 구하시오.",
+      "answer": "54",
+      "solutionSteps": [
+        "한 꼭짓점에서 자기 자신과 이웃한 두 꼭짓점에는 대각선을 그을 수 없다.",
+        "한 꼭짓점에서 그을 수 있는 대각선의 개수는 12 - 3 이다.",
+        "꼭짓점이 12 개이므로 12 × (12 - 3) 개를 세게 되는데, 같은 대각선을 두 번 센 셈이다.",
+        "2 로 나누면 54 개이다."
+      ],
+      "distractors": [
+        {
+          "value": "-54",
+          "rule": "sign_error"
+        },
+        {
+          "value": "55",
+          "rule": "off_by_one"
+        },
+        {
+          "value": "53",
+          "rule": "off_by_one"
+        }
+      ]
+    },
+    {
+      "templateId": "diagonal_basic",
+      "unitOrder": 7,
+      "difficulty": "basic",
+      "stem": "9각형의 대각선의 총 개수를 구하시오.",
+      "answer": "27",
+      "solutionSteps": [
+        "한 꼭짓점에서 자기 자신과 이웃한 두 꼭짓점에는 대각선을 그을 수 없다.",
+        "한 꼭짓점에서 그을 수 있는 대각선의 개수는 9 - 3 이다.",
+        "꼭짓점이 9 개이므로 9 × (9 - 3) 개를 세게 되는데, 같은 대각선을 두 번 센 셈이다.",
+        "2 로 나누면 27 개이다."
+      ],
+      "distractors": [
+        {
+          "value": "-27",
+          "rule": "sign_error"
+        },
+        {
+          "value": "28",
+          "rule": "off_by_one"
+        },
+        {
+          "value": "26",
+          "rule": "off_by_one"
+        }
+      ]
+    },
+    {
+      "templateId": "sector_applied",
+      "unitOrder": 7,
+      "difficulty": "applied",
+      "stem": "원 전체의 중심각을 5 등분하여 만든 부채꼴이 있다. 이 부채꼴의 중심각의 크기를 구하시오.",
+      "answer": "72",
+      "solutionSteps": [
+        "한 원에서 부채꼴의 호의 길이는 중심각의 크기에 정비례한다.",
+        "원 전체의 중심각은 360 도이다.",
+        "360 도를 5 등분한다.",
+        "중심각의 크기는 72 도이다."
+      ],
+      "distractors": [
+        {
+          "value": "-72",
+          "rule": "sign_error"
+        },
+        {
+          "value": "73",
+          "rule": "off_by_one"
+        },
+        {
+          "value": "71",
+          "rule": "off_by_one"
+        }
+      ]
+    },
+    {
+      "templateId": "sector_applied",
+      "unitOrder": 7,
+      "difficulty": "applied",
+      "stem": "원 전체의 중심각을 12 등분하여 만든 부채꼴이 있다. 이 부채꼴의 중심각의 크기를 구하시오.",
+      "answer": "30",
+      "solutionSteps": [
+        "한 원에서 부채꼴의 호의 길이는 중심각의 크기에 정비례한다.",
+        "원 전체의 중심각은 360 도이다.",
+        "360 도를 12 등분한다.",
+        "중심각의 크기는 30 도이다."
+      ],
+      "distractors": [
+        {
+          "value": "-30",
+          "rule": "sign_error"
+        },
+        {
+          "value": "31",
+          "rule": "off_by_one"
+        },
+        {
+          "value": "29",
+          "rule": "off_by_one"
+        }
+      ]
+    },
+    {
+      "templateId": "sector_applied",
+      "unitOrder": 7,
+      "difficulty": "applied",
+      "stem": "원 전체의 중심각을 5 등분하여 만든 부채꼴이 있다. 이 부채꼴의 중심각의 크기를 구하시오.",
+      "answer": "72",
+      "solutionSteps": [
+        "한 원에서 부채꼴의 호의 길이는 중심각의 크기에 정비례한다.",
+        "원 전체의 중심각은 360 도이다.",
+        "360 도를 5 등분한다.",
+        "중심각의 크기는 72 도이다."
+      ],
+      "distractors": [
+        {
+          "value": "-72",
+          "rule": "sign_error"
+        },
+        {
+          "value": "73",
+          "rule": "off_by_one"
+        },
+        {
+          "value": "71",
+          "rule": "off_by_one"
+        }
+      ]
+    }
+  ]
+}
